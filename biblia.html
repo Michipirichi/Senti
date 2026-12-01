@@ -37,6 +37,9 @@
     <button id="btn-buscar" class="ib" aria-label="Buscar">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
     </button>
+    <button id="btn-marcas" class="ib" aria-label="Mis destacados">
+      <svg viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>
+    </button>
     <button id="btn-ajustes" class="ib aa" aria-label="Tamaño de letra y modo">Aa</button>
   </header>
 
@@ -78,6 +81,38 @@
     <p id="buscar-info" class="buscar-info">Busca una frase de 3 palabras o más, por ejemplo: «la luz de».</p>
     <div id="buscar-resultados" class="panel-cuerpo resultados"></div>
   </section>
+
+  <!-- Mis destacados -->
+  <section id="panel-marcas" class="panel" hidden aria-label="Mis destacados">
+    <div class="panel-head">
+      <button id="btn-editar-nombres" class="ib" aria-label="Editar nombres de los colores">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+      </button>
+      <h2>Mis destacados</h2>
+      <button class="ib cerrar" data-cerrar aria-label="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="marcas-filtros" class="filtros"></div>
+    <div id="marcas-nombres" class="nombres" hidden></div>
+    <div id="marcas-lista" class="panel-cuerpo"></div>
+  </section>
+
+  <!-- Hoja para destacar / comentar un versículo -->
+  <section id="panel-marca" class="hoja" hidden aria-label="Destacar o comentar">
+    <div class="hoja-asa"></div>
+    <p id="marca-ref" class="hoja-titulo"></p>
+    <div id="marca-colores" class="colores"></div>
+    <textarea id="marca-nota" rows="3" maxlength="280" placeholder="Comentario corto" hidden></textarea>
+    <p id="marca-cuenta" class="cuenta" hidden></p>
+    <div class="acciones">
+      <button id="marca-comentar">Comentar</button>
+      <button id="marca-copiar">Copiar</button>
+      <button id="marca-listo" class="principal">Listo</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- Ajustes: tamaño y modo -->
   <div id="velo" class="velo" hidden></div>

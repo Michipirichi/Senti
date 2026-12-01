@@ -8,6 +8,7 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 - Barra lateral colapsable con los accesos.
 - Inicio de sesión una sola vez por dispositivo (nombre + PIN guardados en el navegador).
 - **Biblia:** lector de la Reina-Valera 1909 con lectura en cascada, selector libro → capítulo → versículo, buscador de frases (3 palabras o más), tamaño de letra y modo claro/oscuro. El texto se descarga una vez (unos 2 MB) desde el repositorio open-bibles y queda guardado en el dispositivo.
+- **Destacados:** tocar un versículo permite destacarlo con 4 colores de la paleta (con nombres editables), agregar un comentario corto (globito) y copiarlo. La lista "Mis destacados" los muestra filtrados por color o comentario. Por ahora se guardan en el dispositivo.
 - Finanzas y Universidad todavía muestran "próximamente".
 
 ## Archivos
