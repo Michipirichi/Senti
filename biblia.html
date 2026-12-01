@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Diario">
+  <title>Biblia · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <script>
+    // Aplica modo y tamaño guardados antes de pintar, para que no parpadee
+    try {
+      var a = JSON.parse(localStorage.getItem("miDiario.lector.ajustes")) || {};
+      if (a.modo === "oscuro") document.documentElement.setAttribute("data-modo", "oscuro");
+      if (a.tam) document.documentElement.style.setProperty("--r-tam", a.tam + "px");
+    } catch (e) {}
+  </script>
+</head>
+<body>
+
+  <!-- Barra superior -->
+  <header class="rbar">
+    <a href="index.html" class="ib" aria-label="Volver al inicio">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <button id="btn-ref" class="chip" aria-label="Elegir pasaje">
+      <span id="ref-texto">Biblia</span>
+      <svg viewBox="0 0 24 24" class="chev"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <button id="btn-buscar" class="ib" aria-label="Buscar">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    </button>
+    <button id="btn-ajustes" class="ib aa" aria-label="Tamaño de letra y modo">Aa</button>
+  </header>
+
+  <!-- Estado de carga -->
+  <div id="estado" class="estado">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="estado-texto">Preparando la Biblia…</p>
+    <button id="btn-reintentar" class="btn" hidden>Reintentar</button>
+  </div>
+
+  <!-- Texto en cascada -->
+  <main id="lector" class="lector" aria-live="off"></main>
+
+  <!-- Selector: libro → capítulo → versículo -->
+  <section id="panel-selector" class="panel" hidden aria-label="Elegir pasaje">
+    <div class="panel-head">
+      <button id="sel-atras" class="ib" aria-label="Atrás">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h2 id="sel-titulo">Libros</h2>
+      <button class="ib cerrar" data-cerrar aria-label="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="sel-cuerpo" class="panel-cuerpo"></div>
+  </section>
+
+  <!-- Buscador -->
+  <section id="panel-buscar" class="panel" hidden aria-label="Buscar en la Biblia">
+    <div class="panel-head">
+      <div class="campo">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="buscar-input" type="search" placeholder="Escribe al menos 3 palabras" autocomplete="off" enterkeyhint="search">
+      </div>
+      <button class="ib cerrar" data-cerrar aria-label="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p id="buscar-info" class="buscar-info">Busca una frase de 3 palabras o más, por ejemplo: «la luz de».</p>
+    <div id="buscar-resultados" class="panel-cuerpo resultados"></div>
+  </section>
+
+  <!-- Ajustes: tamaño y modo -->
+  <div id="velo" class="velo" hidden></div>
+  <section id="panel-ajustes" class="hoja" hidden aria-label="Ajustes de lectura">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo">Tamaño de letra</p>
+    <div class="tam-fila">
+      <span class="tam-a chica">A</span>
+      <input id="tam" type="range" min="14" max="28" step="1" value="18">
+      <span class="tam-a grande">A</span>
+    </div>
+    <p class="hoja-titulo">Modo</p>
+    <div class="modos">
+      <button class="modo" data-modo="claro"><span class="muestra claro"></span>Claro</button>
+      <button class="modo" data-modo="oscuro"><span class="muestra oscuro"></span>Oscuro</button>
+    </div>
+  </section>
+
+  <script src="biblia.js"></script>
+</body>
+</html>

@@ -7,7 +7,8 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 - Cuatro accesos directos en la mitad inferior: Finanzas, Universidad, Biblia y un cuarto cuadro reservado.
 - Barra lateral colapsable con los accesos.
 - Inicio de sesión una sola vez por dispositivo (nombre + PIN guardados en el navegador).
-- Las secciones todavía no están desarrolladas: muestran "próximamente".
+- **Biblia:** lector de la Reina-Valera 1909 con lectura en cascada, selector libro → capítulo → versículo, buscador de frases (3 palabras o más), tamaño de letra y modo claro/oscuro. El texto se descarga una vez (unos 2 MB) desde el repositorio open-bibles y queda guardado en el dispositivo.
+- Finanzas y Universidad todavía muestran "próximamente".
 
 ## Archivos
 | Archivo | Qué contiene |
@@ -15,10 +16,11 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 | `index.html` | Estructura de la página |
 | `styles.css` | Colores y diseño |
 | `app.js` | Saludo, versículo, menú y sesión |
+| `biblia.html` / `biblia.css` / `biblia.js` | Lector de la Biblia |
 | `versiculos.js` | Lista de versículos (se pueden agregar más) |
 | `manifest.json` + `icons/` | Para instalarla en la pantalla de inicio del celular |
 
 ## Paleta
 `#fff0f3` fondo · `#ffd3dd` versículo · `#92a1c3` Finanzas · `#bed1e3` Universidad · `#f3a0ad` Biblia · `#cca1c9` 4.º cuadro
 
-Fuentes: Great Vibes (saludo), Italiana (texto) y Georgia cursiva (versículo).
+Fuentes: Great Vibes (saludo), Quicksand (texto) y Georgia (texto bíblico).

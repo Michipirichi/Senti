@@ -1,0 +1,478 @@
+// ===== Mi Diario — Lector de la Biblia (Reina-Valera 1909) =====
+
+// Texto de dominio público, del repositorio open-bibles (formato USFX).
+const FUENTES = [
+  "https://cdn.jsdelivr.net/gh/seven1m/open-bibles@master/spa-rv1909.usfx.xml",
+  "https://raw.githubusercontent.com/seven1m/open-bibles/master/spa-rv1909.usfx.xml"
+];
+const VERSION_DATOS = "rv1909-v1";
+const MIN_PALABRAS = 3;           // mínimo de palabras para buscar
+const MAX_RESULTADOS = 150;       // cuántos resultados se muestran
+const CLAVE_AJUSTES = "miDiario.lector.ajustes";
+const CLAVE_POSICION = "miDiario.lector.posicion";
+
+const LIBROS = [
+  ["GEN","Génesis"],["EXO","Éxodo"],["LEV","Levítico"],["NUM","Números"],["DEU","Deuteronomio"],
+  ["JOS","Josué"],["JDG","Jueces"],["RUT","Rut"],["1SA","1 Samuel"],["2SA","2 Samuel"],
+  ["1KI","1 Reyes"],["2KI","2 Reyes"],["1CH","1 Crónicas"],["2CH","2 Crónicas"],["EZR","Esdras"],
+  ["NEH","Nehemías"],["EST","Ester"],["JOB","Job"],["PSA","Salmos"],["PRO","Proverbios"],
+  ["ECC","Eclesiastés"],["SNG","Cantares"],["ISA","Isaías"],["JER","Jeremías"],["LAM","Lamentaciones"],
+  ["EZK","Ezequiel"],["DAN","Daniel"],["HOS","Oseas"],["JOL","Joel"],["AMO","Amós"],
+  ["OBA","Abdías"],["JON","Jonás"],["MIC","Miqueas"],["NAM","Nahúm"],["HAB","Habacuc"],
+  ["ZEP","Sofonías"],["HAG","Hageo"],["ZEC","Zacarías"],["MAL","Malaquías"],
+  ["MAT","Mateo"],["MRK","Marcos"],["LUK","Lucas"],["JHN","Juan"],["ACT","Hechos"],
+  ["ROM","Romanos"],["1CO","1 Corintios"],["2CO","2 Corintios"],["GAL","Gálatas"],["EPH","Efesios"],
+  ["PHP","Filipenses"],["COL","Colosenses"],["1TH","1 Tesalonicenses"],["2TH","2 Tesalonicenses"],
+  ["1TI","1 Timoteo"],["2TI","2 Timoteo"],["TIT","Tito"],["PHM","Filemón"],["HEB","Hebreos"],
+  ["JAS","Santiago"],["1PE","1 Pedro"],["2PE","2 Pedro"],["1JN","1 Juan"],["2JN","2 Juan"],
+  ["3JN","3 Juan"],["JUD","Judas"],["REV","Apocalipsis"]
+];
+const PRIMER_NT = "MAT";
+// Códigos alternativos que algunos archivos usan
+const ALIAS = { EZE:"EZK", JOE:"JOL", NAH:"NAM", SOL:"SNG", SON:"SNG", PHI:"PHP", JAM:"JAS", JOH:"JHN", MAR:"MRK", JDE:"JUD", PSM:"PSA" };
+
+const $ = (id) => document.getElementById(id);
+const NOMBRE = Object.fromEntries(LIBROS);
+
+let biblia = null;      // { GEN: [ , [ , "v1", "v2" ...], ... ], ... }
+let orden = [];         // ids de libros presentes, en orden
+
+// ---------- Sesión: si no hay sesión en este dispositivo, volver al inicio ----------
+try {
+  if (!localStorage.getItem("miDiario.sesion")) location.replace("index.html");
+} catch (e) {}
+
+// ---------- Almacenamiento local (IndexedDB) para no descargar cada vez ----------
+function abrirDB() {
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open("miDiario", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("datos");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => mal(r.error);
+  });
+}
+async function dbLeer(clave) {
+  const db = await abrirDB();
+  return new Promise((ok, mal) => {
+    const r = db.transaction("datos").objectStore("datos").get(clave);
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => mal(r.error);
+  });
+}
+async function dbGuardar(clave, valor) {
+  const db = await abrirDB();
+  return new Promise((ok, mal) => {
+    const t = db.transaction("datos", "readwrite");
+    t.objectStore("datos").put(valor, clave);
+    t.oncomplete = () => ok();
+    t.onerror = () => mal(t.error);
+  });
+}
+
+// ---------- Lectura del archivo USFX ----------
+const IGNORAR = new Set(["id","h","toc","f","fe","x","rem","ide","languageCode","s","ms","mt","d","periph","toc1","toc2","toc3"]);
+
+function parsearUSFX(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("No se pudo leer el archivo");
+  const libros = {};
+  let libro = null, cap = null, vers = null, buf = "";
+
+  function cerrar() {
+    if (libro && cap && vers) {
+      const t = buf.replace(/\s+/g, " ").trim();
+      if (t) (libro[cap] || (libro[cap] = []))[vers] = t;
+    }
+    vers = null; buf = "";
+  }
+  function recorrer(nodo) {
+    for (let n = nodo.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3) { if (vers) buf += n.nodeValue; continue; }
+      if (n.nodeType !== 1) continue;
+      const tag = n.localName;
+      if (tag === "book") {
+        cerrar();
+        let id = (n.getAttribute("id") || "").toUpperCase();
+        id = ALIAS[id] || id;
+        libro = NOMBRE[id] ? (libros[id] = []) : null;
+        cap = null;
+        if (libro) recorrer(n);
+        cerrar(); libro = null;
+        continue;
+      }
+      if (tag === "c") { cerrar(); cap = parseInt(n.getAttribute("id"), 10) || null; continue; }
+      if (tag === "v") { cerrar(); vers = parseInt(n.getAttribute("id"), 10) || null; continue; }
+      if (tag === "ve") { cerrar(); continue; }
+      if (IGNORAR.has(tag)) continue;
+      if (tag === "p" && vers) buf += " ";
+      recorrer(n);
+    }
+  }
+  recorrer(doc.documentElement);
+  return libros;
+}
+
+async function descargar() {
+  let ultimoError;
+  for (const url of FUENTES) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.text();
+    } catch (e) { ultimoError = e; }
+  }
+  throw ultimoError;
+}
+
+async function cargarBiblia() {
+  $("estado").hidden = false;
+  $("btn-reintentar").hidden = true;
+  try {
+    let datos = null;
+    try { datos = await dbLeer(VERSION_DATOS); } catch (e) {}
+    if (!datos) {
+      $("estado-texto").textContent = "Descargando la Biblia por primera vez (unos 2 MB)…";
+      const xml = await descargar();
+      $("estado-texto").textContent = "Ordenando libros y capítulos…";
+      await new Promise(r => setTimeout(r, 30));
+      datos = parsearUSFX(xml);
+      if (!Object.keys(datos).length) throw new Error("Archivo vacío");
+      try { await dbGuardar(VERSION_DATOS, datos); } catch (e) {}
+    }
+    biblia = datos;
+    orden = LIBROS.map(l => l[0]).filter(id => biblia[id] && biblia[id].length);
+    $("estado").hidden = true;
+    iniciarLectura();
+  } catch (e) {
+    $("estado-texto").textContent = "No se pudo cargar la Biblia. Revisa tu conexión a internet.";
+    $("btn-reintentar").hidden = false;
+    document.querySelector(".spinner").hidden = true;
+  }
+}
+$("btn-reintentar").addEventListener("click", () => {
+  document.querySelector(".spinner").hidden = false;
+  cargarBiblia();
+});
+
+// ---------- Navegación entre capítulos ----------
+function numCaps(b) { return biblia[b].length - 1; }
+function siguiente(b, c) {
+  if (c < numCaps(b)) return [b, c + 1];
+  const i = orden.indexOf(b);
+  return i < orden.length - 1 ? [orden[i + 1], 1] : null;
+}
+function anterior(b, c) {
+  if (c > 1) return [b, c - 1];
+  const i = orden.indexOf(b);
+  return i > 0 ? [orden[i - 1], numCaps(orden[i - 1])] : null;
+}
+
+// ---------- Pintar capítulos (lectura en cascada) ----------
+const lector = $("lector");
+let primero = null, ultimo = null;   // primer y último capítulo en pantalla
+let centArriba, centAbajo, observador;
+
+function crearCapitulo(b, c) {
+  const sec = document.createElement("section");
+  sec.className = "capitulo";
+  sec.dataset.b = b; sec.dataset.c = c;
+
+  const titulo = document.createElement("div");
+  titulo.className = "cap-libro" + (c === 1 ? " nuevo-libro" : "");
+  titulo.textContent = NOMBRE[b];
+  sec.appendChild(titulo);
+
+  const p = document.createElement("p");
+  const num = document.createElement("span");
+  num.className = "cap-num";
+  num.textContent = c;
+  p.appendChild(num);
+
+  const versos = biblia[b][c] || [];
+  versos.forEach((t, v) => {
+    if (!t) return;
+    const s = document.createElement("span");
+    s.className = "vs";
+    s.id = `v-${b}-${c}-${v}`;
+    if (v !== 1) {   // el versículo 1 va junto al número grande del capítulo
+      const sup = document.createElement("sup");
+      sup.textContent = v;
+      s.appendChild(sup);
+    }
+    s.appendChild(document.createTextNode(t + " "));
+    p.appendChild(s);
+  });
+  sec.appendChild(p);
+  return sec;
+}
+
+function irA(b, c, v) {
+  if (!biblia[b] || !biblia[b][c]) return;
+  if (observador) observador.disconnect();
+  lector.innerHTML = "";
+  centArriba = document.createElement("div"); centArriba.className = "centinela";
+  centAbajo = document.createElement("div"); centAbajo.className = "centinela";
+  lector.appendChild(centArriba);
+  lector.appendChild(crearCapitulo(b, c));
+  lector.appendChild(centAbajo);
+  primero = [b, c]; ultimo = [b, c];
+
+  // agrega el siguiente capítulo para que se pueda seguir leyendo de inmediato
+  agregarAbajo();
+
+  const destino = v && v > 1 ? document.getElementById(`v-${b}-${c}-${v}`) : null;
+  if (destino) {
+    destino.scrollIntoView({ block: "start" });
+    destino.classList.add("destello");
+    setTimeout(() => destino.classList.remove("destello"), 1600);
+  } else {
+    window.scrollTo(0, 0);
+  }
+  actualizarReferencia(b, c);
+
+  observador = new IntersectionObserver((entradas) => {
+    entradas.forEach(e => {
+      if (!e.isIntersecting) return;
+      if (e.target === centAbajo) agregarAbajo();
+      if (e.target === centArriba) agregarArriba();
+    });
+  }, { rootMargin: "600px 0px" });
+  // espera un momento antes de cargar hacia arriba, para no mover el texto al llegar
+  setTimeout(() => { observador.observe(centAbajo); observador.observe(centArriba); }, 400);
+}
+
+function agregarAbajo() {
+  const s = siguiente(ultimo[0], ultimo[1]);
+  if (!s) {
+    if (!lector.querySelector(".fin")) {
+      const f = document.createElement("div");
+      f.className = "fin"; f.textContent = "Fin de la Biblia";
+      lector.appendChild(f);
+    }
+    return;
+  }
+  lector.insertBefore(crearCapitulo(s[0], s[1]), centAbajo);
+  ultimo = s;
+}
+
+function agregarArriba() {
+  const a = anterior(primero[0], primero[1]);
+  if (!a) return;
+  const alto = document.documentElement.scrollHeight;
+  lector.insertBefore(crearCapitulo(a[0], a[1]), centArriba.nextSibling);
+  window.scrollBy(0, document.documentElement.scrollHeight - alto);
+  primero = a;
+}
+
+// ---------- Referencia actual en la barra superior ----------
+let refActual = null;
+function actualizarReferencia(b, c) {
+  const clave = b + c;
+  if (clave === refActual) return;
+  refActual = clave;
+  $("ref-texto").textContent = `${NOMBRE[b]} ${c}`;
+  try { localStorage.setItem(CLAVE_POSICION, JSON.stringify({ b, c })); } catch (e) {}
+}
+let pendiente = false;
+window.addEventListener("scroll", () => {
+  if (pendiente || !biblia) return;
+  pendiente = true;
+  requestAnimationFrame(() => {
+    pendiente = false;
+    const limite = 90;
+    let actual = null;
+    for (const sec of lector.querySelectorAll(".capitulo")) {
+      if (sec.getBoundingClientRect().top <= limite) actual = sec; else break;
+    }
+    actual = actual || lector.querySelector(".capitulo");
+    if (actual) actualizarReferencia(actual.dataset.b, +actual.dataset.c);
+  });
+}, { passive: true });
+
+// ---------- Paneles ----------
+function abrirPanel(id) { $(id).hidden = false; document.body.style.overflow = "hidden"; }
+function cerrarPaneles() {
+  ["panel-selector", "panel-buscar", "panel-ajustes", "velo"].forEach(id => $(id).hidden = true);
+  document.body.style.overflow = "";
+}
+document.querySelectorAll("[data-cerrar]").forEach(b => b.addEventListener("click", cerrarPaneles));
+$("velo").addEventListener("click", cerrarPaneles);
+document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarPaneles(); });
+
+// ---------- Selector libro → capítulo → versículo ----------
+let selPaso = "libros", selLibro = null, selCap = null;
+
+function botonera(clase, items, alElegir, actual) {
+  const div = document.createElement("div");
+  div.className = clase;
+  items.forEach(([valor, texto]) => {
+    const b = document.createElement("button");
+    b.textContent = texto;
+    if (valor === actual) b.classList.add("actual");
+    b.addEventListener("click", () => alElegir(valor));
+    div.appendChild(b);
+  });
+  return div;
+}
+
+function pintarSelector() {
+  const cuerpo = $("sel-cuerpo");
+  cuerpo.innerHTML = "";
+  let pos = null;
+  try { pos = JSON.parse(localStorage.getItem(CLAVE_POSICION)); } catch (e) {}
+  const libroActual = pos ? pos.b : null, capActual = pos ? pos.c : null;
+  $("sel-atras").style.visibility = selPaso === "libros" ? "hidden" : "visible";
+
+  if (selPaso === "libros") {
+    $("sel-titulo").textContent = "Libros";
+    const iNT = orden.indexOf(PRIMER_NT);
+    const grupos = [["Antiguo Testamento", orden.slice(0, iNT)], ["Nuevo Testamento", orden.slice(iNT)]];
+    grupos.forEach(([nombre, ids]) => {
+      if (!ids.length) return;
+      const h = document.createElement("p"); h.className = "grupo"; h.textContent = nombre;
+      cuerpo.appendChild(h);
+      cuerpo.appendChild(botonera("libros", ids.map(id => [id, NOMBRE[id]]), (id) => {
+        selLibro = id;
+        if (numCaps(id) === 1) { selCap = 1; selPaso = "versiculos"; } else selPaso = "capitulos";
+        pintarSelector();
+      }, libroActual));
+    });
+    const marcado = cuerpo.querySelector(".actual");
+    if (marcado) marcado.scrollIntoView({ block: "center" });
+  } else if (selPaso === "capitulos") {
+    $("sel-titulo").textContent = NOMBRE[selLibro];
+    const caps = [];
+    for (let c = 1; c <= numCaps(selLibro); c++) if (biblia[selLibro][c]) caps.push([c, c]);
+    cuerpo.appendChild(botonera("numeros", caps, (c) => { selCap = c; selPaso = "versiculos"; pintarSelector(); },
+      selLibro === libroActual ? capActual : null));
+  } else {
+    $("sel-titulo").textContent = `${NOMBRE[selLibro]} ${selCap}`;
+    const vs = [];
+    (biblia[selLibro][selCap] || []).forEach((t, v) => { if (t) vs.push([v, v]); });
+    cuerpo.appendChild(botonera("numeros", vs, (v) => { cerrarPaneles(); irA(selLibro, selCap, v); }));
+  }
+  cuerpo.scrollTop = 0;
+}
+$("sel-atras").addEventListener("click", () => {
+  if (selPaso === "versiculos") selPaso = numCaps(selLibro) === 1 ? "libros" : "capitulos";
+  else selPaso = "libros";
+  pintarSelector();
+});
+$("btn-ref").addEventListener("click", () => {
+  if (!biblia) return;
+  selPaso = "libros";
+  abrirPanel("panel-selector");
+  pintarSelector();
+});
+
+// ---------- Buscador (frases de 3 palabras o más) ----------
+let indice = null;
+function construirIndice() {
+  indice = [];
+  orden.forEach(b => biblia[b].forEach((vs, c) => {
+    if (vs) vs.forEach((t, v) => { if (t) indice.push([b, c, v, t]); });
+  }));
+}
+const VARIANTES = { a:"aáàäâ", e:"eéèëê", i:"iíìïî", o:"oóòöô", u:"uúùüû", n:"nñ", c:"cç" };
+function quitarTildes(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+function regexDeFrase(palabras) {
+  const partes = palabras.map(p => [...quitarTildes(p)].map(ch => {
+    const v = VARIANTES[ch];
+    if (v) return "[" + v + v.toUpperCase() + "]";
+    return ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }).join(""));
+  return new RegExp("(?<![\\p{L}\\p{N}])" + partes.join("[^\\p{L}\\p{N}]+") + "(?![\\p{L}\\p{N}])", "giu");
+}
+function escaparHTML(s) { return s.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c])); }
+
+function buscar() {
+  const texto = $("buscar-input").value.trim();
+  const palabras = texto.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const res = $("buscar-resultados");
+  res.innerHTML = "";
+  if (palabras.length < MIN_PALABRAS) {
+    const faltan = MIN_PALABRAS - palabras.length;
+    $("buscar-info").textContent = texto
+      ? `Escribe ${faltan} palabra${faltan > 1 ? "s" : ""} más para buscar.`
+      : "Busca una frase de 3 palabras o más, por ejemplo: «la luz de».";
+    return;
+  }
+  if (!indice) construirIndice();
+  const re = regexDeFrase(palabras);
+  const hallados = [];
+  for (const fila of indice) {
+    re.lastIndex = 0;
+    if (re.test(fila[3])) hallados.push(fila);
+  }
+  $("buscar-info").textContent = hallados.length
+    ? `${hallados.length} resultado${hallados.length > 1 ? "s" : ""}` + (hallados.length > MAX_RESULTADOS ? ` · se muestran los primeros ${MAX_RESULTADOS}` : "")
+    : "No hay versículos con esa frase.";
+  const frag = document.createDocumentFragment();
+  hallados.slice(0, MAX_RESULTADOS).forEach(([b, c, v, t]) => {
+    const btn = document.createElement("button");
+    btn.className = "resultado";
+    re.lastIndex = 0;
+    const marcado = escaparHTML(t).replace(re, m => `<mark>${m}</mark>`);
+    btn.innerHTML = `<b>${NOMBRE[b]} ${c}:${v}</b><span>${marcado}</span>`;
+    btn.addEventListener("click", () => { cerrarPaneles(); irA(b, c, v); });
+    frag.appendChild(btn);
+  });
+  res.appendChild(frag);
+}
+let temporizador;
+$("buscar-input").addEventListener("input", () => { clearTimeout(temporizador); temporizador = setTimeout(buscar, 350); });
+$("buscar-input").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(temporizador); buscar(); e.target.blur(); } });
+$("btn-buscar").addEventListener("click", () => {
+  if (!biblia) return;
+  abrirPanel("panel-buscar");
+  $("buscar-input").focus();
+});
+
+// ---------- Ajustes: tamaño de letra y modo ----------
+function leerAjustes() {
+  try { return Object.assign({ tam: 18, modo: "claro" }, JSON.parse(localStorage.getItem(CLAVE_AJUSTES))); }
+  catch (e) { return { tam: 18, modo: "claro" }; }
+}
+function aplicarAjustes(a) {
+  document.documentElement.style.setProperty("--r-tam", a.tam + "px");
+  if (a.modo === "oscuro") document.documentElement.setAttribute("data-modo", "oscuro");
+  else document.documentElement.removeAttribute("data-modo");
+  document.querySelector('meta[name="theme-color"]').content = a.modo === "oscuro" ? "#34303d" : "#fff5f7";
+  $("tam").value = a.tam;
+  document.querySelectorAll(".modo").forEach(b => b.classList.toggle("activo", b.dataset.modo === a.modo));
+  try { localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(a)); } catch (e) {}
+}
+let ajustes = leerAjustes();
+aplicarAjustes(ajustes);
+// Al cambiar el tamaño, mantiene a la vista el versículo que estabas leyendo
+function versiculoVisible() {
+  for (const v of lector.querySelectorAll(".vs")) {
+    const r = v.getBoundingClientRect();
+    if (r.bottom > 80) return [v, r.top];
+  }
+  return null;
+}
+$("tam").addEventListener("input", (e) => {
+  const ancla = versiculoVisible();
+  ajustes.tam = +e.target.value;
+  aplicarAjustes(ajustes);
+  if (ancla) window.scrollBy(0, ancla[0].getBoundingClientRect().top - ancla[1]);
+});
+document.querySelectorAll(".modo").forEach(b => b.addEventListener("click", () => { ajustes.modo = b.dataset.modo; aplicarAjustes(ajustes); }));
+$("btn-ajustes").addEventListener("click", () => { $("velo").hidden = false; $("panel-ajustes").hidden = false; });
+
+// ---------- Inicio ----------
+function iniciarLectura() {
+  // biblia.html#JHN.3.16 abre ese pasaje; si no, el último leído; si no, Génesis 1
+  const h = decodeURIComponent(location.hash.slice(1)).split(".");
+  if (h[0] && biblia[h[0].toUpperCase()]) {
+    irA(h[0].toUpperCase(), +h[1] || 1, +h[2] || 0);
+    return;
+  }
+  let pos = null;
+  try { pos = JSON.parse(localStorage.getItem(CLAVE_POSICION)); } catch (e) {}
+  if (pos && biblia[pos.b] && biblia[pos.b][pos.c]) irA(pos.b, pos.c);
+  else irA(orden[0], 1);
+}
+
+cargarBiblia();

@@ -9,7 +9,7 @@
   --texto: #3f3a4d;
   --texto-suave: #6b6478;
   --f-saludo: "Great Vibes", "Snell Roundhand", cursive;
-  --f-texto: "Italiana", Georgia, serif;
+  --f-texto: "Quicksand", system-ui, sans-serif;
   --radio: 22px;
   --sombra: 0 6px 18px rgba(63, 58, 77, 0.10);
 }
@@ -126,7 +126,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 }
 
 .verse {
-  background: var(--cotton);
+  background: #ffffff;
   border-left: 5px solid var(--mauvelous);
   border-radius: 16px;
   padding: 14px 16px;
@@ -164,8 +164,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   align-items: flex-start;
   padding: 18px;
   font: inherit;
-  font-size: 1.25rem;
-  font-weight: 400;
+  font-size: 1.15rem;
+  font-weight: 600;
   color: var(--texto);
   text-align: left;
   cursor: pointer;
