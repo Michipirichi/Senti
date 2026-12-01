@@ -114,27 +114,48 @@ function mostrarApp() {
 function mostrarLogin() {
   document.getElementById("app").hidden = true;
   document.getElementById("login").hidden = false;
-  document.getElementById("login-name").focus();
+  const conClave = Nube.activa();
+  document.getElementById("campo-pin").hidden = conClave;
+  document.getElementById("campo-clave").hidden = !conClave;
+  const previa = leerSesion();
+  if (previa && previa.nombre) document.getElementById("login-name").value = previa.nombre;
+  document.getElementById(previa && previa.nombre && conClave ? "login-clave" : "login-name").focus();
+}
+
+// Hay sesión válida si existe y, cuando el script de Google está configurado, trae la clave
+function sesionValida() {
+  const s = leerSesion();
+  return !!(s && (!Nube.activa() || s.clave));
 }
 
 // ---------- Eventos ----------
 document.getElementById("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const nombre = document.getElementById("login-name").value.trim();
-  const pin = document.getElementById("login-pin").value.trim();
   const error = document.getElementById("login-error");
-
-  if (!nombre || !/^\d{4}$/.test(pin)) {
-    error.hidden = false;
-    return;
-  }
+  const boton = e.target.querySelector("button[type=submit]");
+  const fallar = (msg) => { error.textContent = msg; error.hidden = false; };
   error.hidden = true;
+  if (!nombre) return fallar("Escribe tu nombre.");
 
-  guardarSesion({
-    nombre,
-    pinHash: await hashTexto(pin),   // se guarda cifrado; servirá para desbloquear secciones privadas más adelante
-    desde: new Date().toISOString()
-  });
+  if (Nube.activa()) {
+    // Con el script de Google: la clave se comprueba una vez y queda guardada en este dispositivo
+    const clave = document.getElementById("login-clave").value.trim();
+    if (!clave) return fallar("Escribe la clave que te dio el script.");
+    boton.disabled = true; boton.textContent = "Comprobando…";
+    try {
+      await Nube.llamar("ping", {}, clave);
+    } catch (err) {
+      return fallar(err.message);
+    } finally {
+      boton.disabled = false; boton.textContent = "Entrar";
+    }
+    guardarSesion({ nombre, clave, desde: new Date().toISOString() });
+  } else {
+    const pin = document.getElementById("login-pin").value.trim();
+    if (!/^\d{4}$/.test(pin)) return fallar("El PIN debe tener 4 números.");
+    guardarSesion({ nombre, pinHash: await hashTexto(pin), desde: new Date().toISOString() });
+  }
   mostrarApp();
 });
 
@@ -162,11 +183,11 @@ document.getElementById("logout").addEventListener("click", () => {
 // Actualiza el saludo (y el versículo si cambió el día) cada minuto y al volver a la app
 setInterval(actualizarInicio, 60 * 1000);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && leerSesion()) actualizarInicio();
+  if (!document.hidden && sesionValida()) actualizarInicio();
 });
 
 // ---------- Arranque ----------
-if (leerSesion()) {
+if (sesionValida()) {
   mostrarApp();
 } else {
   mostrarLogin();

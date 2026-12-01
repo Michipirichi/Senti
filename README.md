@@ -19,9 +19,18 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 | `app.js` | Saludo, versículo, menú y sesión |
 | `biblia.html` / `biblia.css` / `biblia.js` | Lector de la Biblia |
 | `versiculos.js` | Lista de versículos (se pueden agregar más) |
+| `config.js` | Dirección del script de Google (no es secreta) |
+| `nube.js` | Conexión con el script de Google |
+| `apps-script/Codigo.gs` | Código para pegar en Apps Script |
 | `manifest.json` + `icons/` | Para instalarla en la pantalla de inicio del celular |
 
 ## Paleta
 `#fff0f3` fondo · `#ffd3dd` versículo · `#92a1c3` Finanzas · `#bed1e3` Universidad · `#f3a0ad` Biblia · `#cca1c9` 4.º cuadro
 
 Fuentes: Great Vibes (saludo), Quicksand (texto) y Georgia (texto bíblico).
+
+## Conexión con Google
+Todo pasa por un solo proyecto de Apps Script (`apps-script/Codigo.gs`), implementado como aplicación web.
+- `configurar()` crea en Drive la carpeta **Mi Diario**, la hoja **Mi Diario – datos** y una clave secreta.
+- La app pide esa clave una vez por dispositivo y la usa en cada pedido.
+- Hoy respalda los destacados y comentarios de la Biblia (pestaña *Destacados*).

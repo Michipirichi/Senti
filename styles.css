@@ -56,6 +56,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .login-card h1 { font-family: var(--f-saludo); font-weight: 400; font-size: 2.6rem; margin-bottom: 4px; }
 .login-sub { color: var(--texto-suave); font-size: .92rem; margin-bottom: 22px; }
 .login-card form { display: flex; flex-direction: column; text-align: left; gap: 6px; }
+.login-card form > div { display: flex; flex-direction: column; gap: 6px; }
 .login-card label { font-size: .85rem; font-weight: 600; margin-top: 8px; }
 .login-card input {
   font: inherit; font-size: 1rem;
@@ -78,6 +79,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   cursor: pointer;
 }
 .btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .6; }
 
 /* ===== App: mitad superior / mitad inferior ===== */
 .app {

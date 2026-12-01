@@ -39,7 +39,8 @@ let orden = [];         // ids de libros presentes, en orden
 
 // ---------- Sesión: si no hay sesión en este dispositivo, volver al inicio ----------
 try {
-  if (!localStorage.getItem("miDiario.sesion")) location.replace("index.html");
+  const ses = JSON.parse(localStorage.getItem("miDiario.sesion"));
+  if (!ses || (Nube.activa() && !ses.clave)) location.replace("index.html");
 } catch (e) {}
 
 // ---------- Almacenamiento local (IndexedDB) para no descargar cada vez ----------
@@ -294,10 +295,23 @@ const ICONO_GLOBO = '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z"/></
 function leerJSON(clave, defecto) {
   try { return JSON.parse(localStorage.getItem(clave)) || defecto; } catch (e) { return defecto; }
 }
-let marcas = leerJSON(CLAVE_MARCAS, {});            // { "JHN.1.4": { c: 1, n: "comentario", t: fecha } }
+// { "JHN.1.4": { c: 1, n: "comentario", t: fecha } }   — un borrado queda como { borrado: true, t }
+let marcas = leerJSON(CLAVE_MARCAS, {});
 let categorias = leerJSON(CLAVE_CATEGORIAS, NOMBRES_INICIALES.slice());
-function guardarMarcas() { try { localStorage.setItem(CLAVE_MARCAS, JSON.stringify(marcas)); } catch (e) {} }
-function guardarCategorias() { try { localStorage.setItem(CLAVE_CATEGORIAS, JSON.stringify(categorias)); } catch (e) {} }
+let categoriasT = +(localStorage.getItem(CLAVE_CATEGORIAS + ".t") || 0);
+function guardarMarcas(sinSubir) {
+  try { localStorage.setItem(CLAVE_MARCAS, JSON.stringify(marcas)); } catch (e) {}
+  if (!sinSubir) programarSync();
+}
+function guardarCategorias(sinSubir) {
+  if (!sinSubir) categoriasT = Date.now();
+  try {
+    localStorage.setItem(CLAVE_CATEGORIAS, JSON.stringify(categorias));
+    localStorage.setItem(CLAVE_CATEGORIAS + ".t", String(categoriasT));
+  } catch (e) {}
+  if (!sinSubir) programarSync();
+}
+const marcaViva = (m) => m && !m.borrado;
 const claveVerso = (b, c, v) => `${b}.${c}.${v}`;
 
 function construirVerso(s) {
@@ -387,7 +401,8 @@ function actualizarMarca(cambios) {
   const { b, c, v } = versoElegido.dataset;
   const k = claveVerso(b, c, v);
   const m = Object.assign({}, marcas[k], cambios, { t: Date.now() });
-  if (m.c == null && !m.n) delete marcas[k]; else marcas[k] = m;
+  if (m.c == null && !m.n) marcas[k] = { borrado: true, t: m.t };   // se recuerda el borrado para los demás dispositivos
+  else { delete m.borrado; marcas[k] = m; }
   guardarMarcas();
   refrescarVerso(b, c, v);
 }
@@ -433,6 +448,48 @@ function mostrarAviso(texto) {
   temporizadorAviso = setTimeout(() => t.classList.remove("show"), 1600);
 }
 
+// ---------- Respaldo en Google (si el script está configurado) ----------
+let sincronizando = false, repetir = false, tSync = null, avisoMostrado = false;
+function programarSync() {
+  if (!Nube.activa()) return;
+  clearTimeout(tSync);
+  tSync = setTimeout(sincronizar, 1500);
+}
+async function sincronizar() {
+  if (!Nube.activa() || !biblia) return;
+  if (sincronizando) { repetir = true; return; }
+  sincronizando = true;
+  try {
+    const r = await Nube.llamar("marcas.sincronizar", { marcas, categorias: { nombres: categorias, t: categoriasT } });
+    const antes = marcas;
+    const nuevo = r.marcas || {};
+    // si cambiaste algo mientras se sincronizaba, tu cambio local se mantiene
+    Object.keys(antes).forEach(k => { if (!nuevo[k] || (antes[k].t || 0) > (nuevo[k].t || 0)) nuevo[k] = antes[k]; });
+    const cambiados = new Set([...Object.keys(antes), ...Object.keys(nuevo)]
+      .filter(k => JSON.stringify(antes[k]) !== JSON.stringify(nuevo[k])));
+    marcas = nuevo;
+    guardarMarcas(true);
+    if (r.categorias && (r.categorias.t || 0) > categoriasT) {
+      categorias = r.categorias.nombres;
+      categoriasT = r.categorias.t;
+      guardarCategorias(true);
+    }
+    cambiados.forEach(k => { const [b, c, v] = k.split("."); refrescarVerso(b, c, v); });
+    if (!$("panel-marcas").hidden) { pintarFiltros(); pintarListaMarcas(); }
+    avisoMostrado = false;
+  } catch (e) {
+    if (!avisoMostrado) {
+      mostrarAviso(e.sinConexion ? "Sin conexión: se respaldará después" : "No se pudo respaldar: " + e.message);
+      avisoMostrado = true;
+    }
+  } finally {
+    sincronizando = false;
+    if (repetir) { repetir = false; programarSync(); }
+  }
+}
+window.addEventListener("online", programarSync);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) programarSync(); });
+
 // ---------- Mis destacados ----------
 let filtro = "todos";
 function pintarFiltros() {
@@ -453,12 +510,13 @@ function pintarListaMarcas() {
   lista.innerHTML = "";
   const pos = (k) => { const [b, c, v] = k.split("."); return orden.indexOf(b) * 1e6 + (+c) * 1e3 + (+v); };
   const claves = Object.keys(marcas)
+    .filter(k => marcaViva(marcas[k]))
     .filter(k => { const [b, c, v] = k.split("."); return biblia[b] && biblia[b][c] && biblia[b][c][v]; })
     .filter(k => filtro === "todos" || (filtro === "notas" ? marcas[k].n : marcas[k].c === filtro))
     .sort((a, b) => pos(a) - pos(b));
   if (!claves.length) {
     lista.innerHTML = '<p class="vacio"></p>';
-    lista.firstChild.textContent = Object.keys(marcas).length
+    lista.firstChild.textContent = Object.values(marcas).some(marcaViva)
       ? "No hay versículos en este filtro."
       : "Todavía no tienes destacados. Toca un versículo mientras lees para destacarlo o comentarlo.";
     return;
@@ -695,12 +753,14 @@ function iniciarLectura() {
   const h = decodeURIComponent(location.hash.slice(1)).split(".");
   if (h[0] && biblia[h[0].toUpperCase()]) {
     irA(h[0].toUpperCase(), +h[1] || 1, +h[2] || 0);
+    sincronizar();
     return;
   }
   let pos = null;
   try { pos = JSON.parse(localStorage.getItem(CLAVE_POSICION)); } catch (e) {}
   if (pos && biblia[pos.b] && biblia[pos.b][pos.c]) irA(pos.b, pos.c);
   else irA(orden[0], 1);
+  sincronizar();
 }
 
 cargarBiblia();
