@@ -289,7 +289,7 @@ window.addEventListener("scroll", () => {
 // ---------- Destacados y comentarios (guardados en este dispositivo) ----------
 const CLAVE_MARCAS = "miDiario.biblia.marcas";
 const CLAVE_CATEGORIAS = "miDiario.biblia.categorias";
-const NOMBRES_INICIALES = ["Promesas", "Oración", "Enseñanza", "Preguntas"];
+const NOMBRES_INICIALES = ["Promesas", "Oración", "Enseñanza", "Me encanta"];
 const ICONO_GLOBO = '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z"/></svg>';
 
 function leerJSON(clave, defecto) {
@@ -312,6 +312,8 @@ function guardarCategorias(sinSubir) {
   if (!sinSubir) programarSync();
 }
 const marcaViva = (m) => m && !m.borrado;
+// El cuarto color se llamaba "Preguntas"; ahora es "Me encanta"
+if (categorias[3] === "Preguntas") { categorias[3] = "Me encanta"; guardarCategorias(true); categoriasT = Date.now(); try { localStorage.setItem(CLAVE_CATEGORIAS + ".t", String(categoriasT)); } catch (e) {} }
 const claveVerso = (b, c, v) => `${b}.${c}.${v}`;
 
 function construirVerso(s) {
@@ -358,25 +360,66 @@ lector.addEventListener("click", (e) => {
   if (e.target.closest(".comentario")) return;
   const s = e.target.closest(".vs");
   if (!s || (window.getSelection && String(window.getSelection()).length)) return;
-  abrirHojaMarca(s);
+  tocarVerso(s);
 });
 
-let versoElegido = null;
-function abrirHojaMarca(s) {
-  if (versoElegido) versoElegido.classList.remove("elegido");
-  versoElegido = s;
-  s.classList.add("elegido");
-  const { b, c, v } = s.dataset;
-  const m = marcas[claveVerso(b, c, v)] || {};
-  $("marca-ref").textContent = `${NOMBRE[b]} ${c}:${v}`;
-  pintarColores(m.c);
+// ---------- Selección de uno o varios versículos consecutivos ----------
+// sel = { b, c, ancla, desde, hasta }  (siempre dentro de un mismo capítulo)
+let sel = null;
+function versosSel() {
+  const r = [];
+  if (!sel) return r;
+  for (let v = sel.desde; v <= sel.hasta; v++) if (biblia[sel.b][sel.c][v]) r.push(v);
+  return r;
+}
+function marcarElegidos(activo) {
+  versosSel().forEach(v => {
+    const el = document.getElementById(`v-${sel.b}-${sel.c}-${v}`);
+    if (el) el.classList.toggle("elegido", activo);
+  });
+}
+function tocarVerso(s) {
+  const b = s.dataset.b, c = +s.dataset.c, v = +s.dataset.v;
+  if (sel && !$("panel-marca").hidden && sel.b === b && sel.c === c) {
+    if (sel.desde === sel.hasta && v === sel.ancla) { cerrarPaneles(); return; }   // tocar de nuevo el mismo: cerrar
+    guardarNotaPendiente();
+    marcarElegidos(false);
+    sel.desde = Math.min(sel.ancla, v);
+    sel.hasta = Math.max(sel.ancla, v);
+  } else {
+    if (sel) { guardarNotaPendiente(); marcarElegidos(false); }
+    sel = { b, c, ancla: v, desde: v, hasta: v };
+  }
+  marcarElegidos(true);
+  pintarHojaMarca();
+  if ($("panel-marca").hidden) {
+    $("panel-marca").hidden = false;
+    // si el versículo queda tapado por la hoja, sube el texto
+    const tope = $("panel-marca").getBoundingClientRect().top;
+    const abajo = s.getBoundingClientRect().bottom;
+    if (abajo > tope - 12) window.scrollBy({ top: abajo - tope + 40, behavior: "smooth" });
+  }
+}
+function refSel() {
+  return `${NOMBRE[sel.b]} ${sel.c}:${sel.desde}` + (sel.hasta > sel.desde ? `-${sel.hasta}` : "");
+}
+// el comentario de un tramo se guarda en su último versículo
+const claveNota = () => claveVerso(sel.b, sel.c, versosSel().slice(-1)[0]);
+
+function pintarHojaMarca() {
+  const vs = versosSel();
+  $("marca-ref").textContent = refSel();
+  $("marca-pista").textContent = vs.length > 1
+    ? `${vs.length} versículos seleccionados`
+    : "Toca otro versículo para seleccionar varios";
+  const colores = vs.map(v => { const m = marcas[claveVerso(sel.b, sel.c, v)]; return m && m.c != null ? m.c : null; });
+  pintarColores(colores.every(x => x === colores[0]) ? colores[0] : null);
+  const m = marcas[claveNota()] || {};
   $("marca-nota").value = m.n || "";
   $("marca-nota").hidden = !m.n;
   $("marca-cuenta").hidden = !m.n;
   actualizarCuenta();
   $("marca-comentar").textContent = m.n ? "Editar" : "Comentar";
-  $("velo").hidden = false;
-  $("panel-marca").hidden = false;
 }
 
 function pintarColores(activo) {
@@ -397,21 +440,21 @@ function pintarColores(activo) {
   cont.appendChild(q);
 }
 
-function actualizarMarca(cambios) {
-  const { b, c, v } = versoElegido.dataset;
-  const k = claveVerso(b, c, v);
+function actualizarMarca(k, cambios) {
   const m = Object.assign({}, marcas[k], cambios, { t: Date.now() });
   if (m.c == null && !m.n) marcas[k] = { borrado: true, t: m.t };   // se recuerda el borrado para los demás dispositivos
   else { delete m.borrado; marcas[k] = m; }
-  guardarMarcas();
+  const [b, c, v] = k.split(".");
   refrescarVerso(b, c, v);
 }
 function cambiarColor(i) {
-  if (!versoElegido) return;
-  const k = claveVerso(versoElegido.dataset.b, versoElegido.dataset.c, versoElegido.dataset.v);
-  const actual = marcas[k] ? marcas[k].c : null;
-  const nuevo = actual === i ? null : i;     // tocar el mismo color lo quita
-  actualizarMarca({ c: nuevo });
+  if (!sel) return;
+  const vs = versosSel();
+  // si todo el tramo ya tiene ese color, tocarlo lo quita
+  const todos = i != null && vs.every(v => { const m = marcas[claveVerso(sel.b, sel.c, v)]; return m && m.c === i; });
+  const nuevo = todos ? null : i;
+  vs.forEach(v => actualizarMarca(claveVerso(sel.b, sel.c, v), { c: nuevo }));
+  guardarMarcas();
   pintarColores(nuevo);
 }
 function actualizarCuenta() { $("marca-cuenta").textContent = `${$("marca-nota").value.length}/280`; }
@@ -422,20 +465,29 @@ $("marca-comentar").addEventListener("click", () => {
   $("marca-nota").focus();
 });
 $("marca-copiar").addEventListener("click", async () => {
-  if (!versoElegido) return;
-  const { b, c, v } = versoElegido.dataset;
-  const texto = `“${biblia[b][c][v]}” ${NOMBRE[b]} ${c}:${v} (RV 1909)`;
-  try { await navigator.clipboard.writeText(texto); mostrarAviso("Versículo copiado"); }
+  if (!sel) return;
+  const vs = versosSel();
+  const cuerpo = vs.length > 1
+    ? vs.map(v => `${v} ${biblia[sel.b][sel.c][v]}`).join(" ")
+    : biblia[sel.b][sel.c][vs[0]];
+  const texto = `“${cuerpo}” ${refSel()} (RV 1909)`;
+  try { await navigator.clipboard.writeText(texto); mostrarAviso(vs.length > 1 ? "Versículos copiados" : "Versículo copiado"); }
   catch (e) { mostrarAviso("No se pudo copiar"); }
 });
-function cerrarHojaMarca() {
-  if (versoElegido) {
-    const nota = $("marca-nota").value.trim();
-    const k = claveVerso(versoElegido.dataset.b, versoElegido.dataset.c, versoElegido.dataset.v);
-    if (nota !== ((marcas[k] && marcas[k].n) || "")) actualizarMarca({ n: nota || undefined });
-    versoElegido.classList.remove("elegido");
-    versoElegido = null;
+function guardarNotaPendiente() {
+  if (!sel) return;
+  const nota = $("marca-nota").value.trim();
+  const k = claveNota();
+  if (nota !== ((marcas[k] && marcas[k].n) || "")) {
+    actualizarMarca(k, { n: nota || undefined });
+    guardarMarcas();
   }
+}
+function cerrarHojaMarca() {
+  if (!sel) return;
+  guardarNotaPendiente();
+  marcarElegidos(false);
+  sel = null;
 }
 $("marca-listo").addEventListener("click", cerrarPaneles);
 
@@ -521,26 +573,43 @@ function pintarListaMarcas() {
       : "Todavía no tienes destacados. Toca un versículo mientras lees para destacarlo o comentarlo.";
     return;
   }
-  const frag = document.createDocumentFragment();
+  // Junta versículos seguidos del mismo color en un solo tramo (ej.: Juan 3:16-18).
+  // Un comentario cierra el tramo, porque se guarda en su último versículo.
+  const tramos = [];
   claves.forEach(k => {
     const [b, c, v] = k.split(".");
     const m = marcas[k];
+    const ult = tramos[tramos.length - 1];
+    if (ult && ult.b === b && ult.c === c && +v === ult.hasta + 1 && m.c != null && m.c === ult.color && !ult.nota) {
+      ult.hasta = +v;
+      if (m.n) ult.nota = m.n;
+    } else {
+      tramos.push({ b, c, desde: +v, hasta: +v, color: m.c, nota: m.n });
+    }
+  });
+
+  const frag = document.createDocumentFragment();
+  tramos.forEach(({ b, c, desde, hasta, color, nota }) => {
     const it = document.createElement("button");
     it.className = "item-marca";
     it.innerHTML = '<div class="cab"><span class="punto"></span><span class="ref"></span><span class="cat"></span></div><div class="txt"></div>';
     const punto = it.querySelector(".punto");
-    if (m.c != null) punto.style.background = `var(--m${m.c})`; else punto.remove();
-    it.querySelector(".ref").textContent = `${NOMBRE[b]} ${c}:${v}`;
-    it.querySelector(".cat").textContent = m.c != null ? "· " + categorias[m.c] : "";
-    it.querySelector(".txt").textContent = biblia[b][c][v];
-    if (m.n) {
+    if (color != null) punto.style.background = `var(--m${color})`; else punto.remove();
+    it.querySelector(".ref").textContent = `${NOMBRE[b]} ${c}:${desde}` + (hasta > desde ? `-${hasta}` : "");
+    it.querySelector(".cat").textContent = color != null ? "· " + categorias[color] : "";
+    const txt = it.querySelector(".txt");
+    for (let v = desde; v <= hasta; v++) {
+      if (hasta > desde) { const sup = document.createElement("sup"); sup.textContent = v + " "; txt.appendChild(sup); }
+      txt.appendChild(document.createTextNode((biblia[b][c][v] || "") + " "));
+    }
+    if (nota) {
       const com = document.createElement("div");
       com.className = "com";
       com.innerHTML = ICONO_GLOBO + "<span></span>";
-      com.lastChild.textContent = m.n;
+      com.lastChild.textContent = nota;
       it.appendChild(com);
     }
-    it.addEventListener("click", () => { cerrarPaneles(); irA(b, +c, +v); });
+    it.addEventListener("click", () => { cerrarPaneles(); irA(b, +c, desde); });
     frag.appendChild(it);
   });
   lista.appendChild(frag);
