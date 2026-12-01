@@ -45,7 +45,7 @@ function guardarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } c
 async function actualizarIndice() {
   if (!Nube.activa()) return;
   try {
-    indice = await Nube.llamar("planes.listar");
+    indice = (await Nube.llamar("planes.listar")).filter(pl => pl.publicado !== false);   // los borradores no se ven aquí
     guardarLS(CLAVE_INDICE, indice);
   } catch (e) {
     if (!indice.length) throw e;

@@ -46,8 +46,11 @@ async function cargarLista() {
     planes.sort((a, b) => b.actualizado - a.actualizado).forEach(p => {
       const f = document.createElement("div");
       f.className = "plan-fila";
-      f.innerHTML = '<span class="nombre"></span><span class="datos"></span><button class="btn mini">Editar</button><button class="btn mini peligro">Eliminar</button>';
+      f.innerHTML = '<span class="nombre"></span><span class="estado-plan"></span><span class="datos"></span><button class="btn mini">Editar</button><button class="btn mini peligro">Eliminar</button>';
       f.querySelector(".nombre").textContent = p.nombre;
+      const ep = f.querySelector(".estado-plan");
+      ep.className = "estado-plan " + (p.publicado ? "publicado" : "borrador");
+      ep.textContent = p.publicado ? "Publicado" : "Borrador";
       f.querySelector(".datos").textContent = `${p.mensajes} mensajes · ${p.dias} días · ${new Date(p.actualizado).toLocaleDateString("es-CL")}`;
       const [bEd, bEl] = f.querySelectorAll("button");
       bEd.addEventListener("click", () => editarExistente(p.id, bEd));
@@ -98,6 +101,7 @@ $("btn-leer").addEventListener("click", async () => {
       (parrafosDoc.some(([n]) => n === 1) ? "" : " No encontré ningún Título 1: todo quedará como un solo mensaje.");
     const unidad = +document.querySelector('input[name="unidad"]:checked').value;
     plan = Planes.armarPlan(parrafosDoc, unidad, doc.titulo, { doc: doc.id, titulo: doc.titulo });
+    plan.publicado = false;
     mostrarPlan(true);
   } catch (e) {
     est.className = "error"; est.textContent = e.message;
@@ -108,8 +112,9 @@ $("btn-leer").addEventListener("click", async () => {
 document.querySelectorAll('input[name="unidad"]').forEach(r => r.addEventListener("change", () => {
   if (!parrafosDoc || !plan) return;
   const nombre = plan.nombre, id = plan.id;
+  const publicado = plan.publicado;
   plan = Planes.armarPlan(parrafosDoc, +r.value, nombre, plan.origen);
-  plan.id = id;
+  plan.id = id; plan.publicado = publicado;
   marcarCambio();
   pintarGrupos();
 }));
@@ -121,7 +126,9 @@ function mostrarPlan(esNuevo) {
   $("plan-encabezado").textContent = esNuevo ? "Vista previa del plan nuevo" : "Editando plan";
   $("campo-unidad").hidden = !parrafosDoc;
   $("plan-nombre").value = plan.nombre;
+  if (plan.unidad) { const r = document.querySelector(`input[name="unidad"][value="${plan.unidad}"]`); if (r) r.checked = true; }
   sinGuardar = esNuevo;
+  rotularPublicar();
   $("guardar-estado").textContent = esNuevo ? "Plan sin guardar" : "";
   pintarGrupos();
   $("sec-plan").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -254,24 +261,68 @@ $("btn-tarea-todas").addEventListener("click", () => {
   marcarCambio(); pintarGrupos();
 });
 
-// ---------- Guardar ----------
-$("btn-guardar").addEventListener("click", async () => {
+// ---------- Guardar y publicar ----------
+function rotularPublicar() {
   if (!plan) return;
-  if (!plan.nombre.trim()) { alert("Ponle un nombre al plan."); return; }
+  $("btn-publicar").textContent = plan.publicado ? "Actualizar en la app" : "Publicar en la app";
+  $("btn-guardar").textContent = plan.publicado ? "Pasar a borrador" : "Guardar borrador";
+}
+async function guardar(publicar) {
+  if (!plan.nombre.trim()) { alert("Ponle un nombre al plan."); return false; }
   const malas = plan.grupos.filter(g => g.lecturas && Refs.parse(g.lecturas).errores.length);
-  if (malas.length && !confirm(`Hay ${malas.length} lectura(s) que no entiendo (marcadas en rojo). ¿Guardar igual?`)) return;
-  $("btn-guardar").disabled = true;
+  if (malas.length && !confirm(`Hay ${malas.length} lectura(s) que no entiendo (marcadas en rojo). ¿Guardar igual?`)) return false;
+  const antes = plan.publicado;
+  plan.publicado = publicar;
+  $("btn-guardar").disabled = $("btn-publicar").disabled = true;
   $("guardar-estado").textContent = "Guardando en tu Drive…";
   try {
     await llamar("planes.guardar", { plan });
     sinGuardar = false;
-    $("guardar-estado").textContent = "✓ Guardado. Ya puedes verlo en el celular.";
+    $("guardar-estado").textContent = publicar ? "✓ Publicado. Ya aparece en el celular." : "✓ Borrador guardado. No aparece en el celular hasta que lo publiques.";
     $("plan-encabezado").textContent = "Editando plan";
     cargarLista();
   } catch (e) {
+    plan.publicado = antes;
     $("guardar-estado").textContent = "No se pudo guardar: " + e.message;
   }
-  $("btn-guardar").disabled = false;
+  $("btn-guardar").disabled = $("btn-publicar").disabled = false;
+  rotularPublicar();
+  return true;
+}
+$("btn-guardar").addEventListener("click", () => { if (plan) guardar(false); });
+
+// Antes de publicar se muestra el orden completo para confirmarlo
+$("btn-publicar").addEventListener("click", () => {
+  if (!plan) return;
+  const ol = $("orden-lista");
+  ol.innerHTML = "";
+  let n = 0;
+  plan.grupos.forEach(g => {
+    const li = document.createElement("li");
+    li.className = "o-grupo";
+    li.innerHTML = "<div></div><span></span>";
+    li.firstChild.textContent = g.titulo;
+    const lect = Refs.parse(g.lecturas || "").refs.map(Refs.formato).join(" · ");
+    li.lastChild.textContent = lect || "sin lectura";
+    ol.appendChild(li);
+    g.dias.forEach(d => {
+      n++;
+      const di = document.createElement("li");
+      di.className = "o-dia";
+      di.innerHTML = "<b></b><span></span><small></small>";
+      di.querySelector("b").textContent = n;
+      di.querySelector("span").textContent = d.titulo;
+      di.querySelector("small").textContent = `~${Planes.minutos(d.bloques)} min` + ((d.tareas || []).length ? ` · ${d.tareas.length} tareas` : "");
+      ol.appendChild(di);
+    });
+  });
+  $("btn-confirmar").textContent = plan.publicado ? "Confirmar y actualizar" : "Confirmar y publicar";
+  $("modal-publicar").hidden = false;
+});
+$("btn-volver").addEventListener("click", () => { $("modal-publicar").hidden = true; });
+$("btn-confirmar").addEventListener("click", async () => {
+  $("modal-publicar").hidden = true;
+  await guardar(true);
 });
 $("btn-cancelar").addEventListener("click", () => {
   if (sinGuardar && !confirm("¿Descartar los cambios?")) return;

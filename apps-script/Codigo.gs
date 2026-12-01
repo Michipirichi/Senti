@@ -12,7 +12,7 @@
  *  - Guarda los planes en la carpeta "Mi Diario/Planes" y tu avance en la hoja.
  */
 
-const VERSION_API = 2;
+const VERSION_API = 3;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -203,7 +203,7 @@ function idDeEnlace_(enlace) {
  *    Cada plan es un archivo .json en "Mi Diario/Planes" (privado en tu
  *    Drive). La pestaña "Planes" de la hoja es el índice.
  * ===================================================================== */
-const COLUMNAS_PLANES = ['Id', 'Nombre', 'Mensajes', 'Días', 'Archivo', 'Actualizado'];
+const COLUMNAS_PLANES = ['Id', 'Nombre', 'Mensajes', 'Días', 'Archivo', 'Actualizado', 'Publicado'];
 
 function carpetaPlanes_() {
   let c = obtenerPorId_(PROPS.getProperty('PLANES_ID'), id => DriveApp.getFolderById(id));
@@ -223,7 +223,8 @@ function listarPlanes_() {
   const hoja = abrirLibro_().getSheetByName('Planes');
   return filasPlanes_(hoja).filter(f => f[0]).map(f => ({
     id: String(f[0]), nombre: f[1], mensajes: Number(f[2]) || 0, dias: Number(f[3]) || 0,
-    actualizado: f[5] instanceof Date ? f[5].getTime() : Number(f[5]) || 0
+    actualizado: f[5] instanceof Date ? f[5].getTime() : Number(f[5]) || 0,
+    publicado: f[6] === '' ? true : (f[6] === true || f[6] === 'TRUE')   // los planes antiguos quedan publicados
   }));
 }
 
@@ -251,7 +252,7 @@ function guardarPlan_(d) {
     archivoId = carpetaPlanes_().createFile(plan.nombre + '.json', contenido, 'application/json').getId();
   }
   const dias = (plan.grupos || []).reduce((n, g) => n + (g.dias || []).length, 0);
-  const valores = [[plan.id, plan.nombre, (plan.grupos || []).length, dias, archivoId, new Date(plan.actualizado)]];
+  const valores = [[plan.id, plan.nombre, (plan.grupos || []).length, dias, archivoId, new Date(plan.actualizado), plan.publicado !== false]];
   hoja.getRange(i >= 0 ? i + 2 : hoja.getLastRow() + 1, 1, 1, COLUMNAS_PLANES.length).setValues(valores);
   return { id: plan.id, actualizado: plan.actualizado };
 }
@@ -324,7 +325,8 @@ function abrirLibro_() {
 function prepararHojas_(libro) {
   asegurarHoja_(libro, 'Destacados', COLUMNAS_DESTACADOS, [70, 150, 60, 110, 380, 120, 70]);
   asegurarHoja_(libro, 'Ajustes', ['Clave', 'Valor', 'Actualizado'], [120, 400, 140]);
-  asegurarHoja_(libro, 'Planes', COLUMNAS_PLANES, [140, 260, 80, 60, 260, 140]);
+  const hp = asegurarHoja_(libro, 'Planes', COLUMNAS_PLANES, [140, 260, 80, 60, 260, 140, 80]);
+  if (hp.getRange(1, 7).getValue() !== 'Publicado') hp.getRange(1, 1, 1, COLUMNAS_PLANES.length).setValues([COLUMNAS_PLANES]).setFontWeight('bold').setBackground('#ffd3dd');
   asegurarHoja_(libro, 'Progreso', COLUMNAS_PROGRESO, [140, 200, 70, 140]);
   // borra la pestaña vacía que Google crea por defecto
   ['Hoja 1', 'Sheet1'].forEach(n => {

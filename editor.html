@@ -42,7 +42,7 @@
       <!-- Nuevo plan -->
       <section class="tarjeta">
         <h2>Nuevo plan desde Google Docs</h2>
-        <p class="suave">Pega el enlace de tu documento. El editor usa los estilos de título: <b>Título 1</b> = mensaje, <b>Título 2</b> = título, <b>Título 3</b> = subtítulo. Si un mensaje empieza con «Lectura bíblica: …», esa lectura se usa en sus días.</p>
+        <p class="suave">Pega el enlace de tu documento. El editor usa los estilos de título: <b>Título 1</b> = mensaje, <b>Título 2</b> = título, <b>Título 3</b> = subtítulo. Si un mensaje empieza con «Lectura bíblica: …», esa lectura se usa en sus días. Los planes se guardan como borrador y aparecen en el celular solo cuando los publicas.</p>
         <div class="fila">
           <input id="enlace-doc" type="url" placeholder="https://docs.google.com/document/d/…">
           <button id="btn-leer" class="btn">Leer documento</button>
@@ -63,8 +63,8 @@
           <div id="campo-unidad">
             <span class="etiqueta">Cada día es un…</span>
             <div class="opciones">
-              <label><input type="radio" name="unidad" value="3" checked> Subtítulo (Título 3)</label>
-              <label><input type="radio" name="unidad" value="2"> Título (Título 2)</label>
+              <label><input type="radio" name="unidad" value="2" checked> Título (Título 2)</label>
+              <label><input type="radio" name="unidad" value="3"> Subtítulo (Título 3)</label>
               <label><input type="radio" name="unidad" value="1"> Mensaje completo (Título 1)</label>
             </div>
             <p class="suave chica">Cambiar esto vuelve a dividir el documento y borra las uniones y tareas que hayas hecho.</p>
@@ -85,8 +85,22 @@
   <footer id="barra-guardar" class="barra" hidden>
     <span id="guardar-estado" class="suave"></span>
     <button id="btn-cancelar" class="btn ghost">Descartar</button>
-    <button id="btn-guardar" class="btn">Guardar plan</button>
+    <button id="btn-guardar" class="btn ghost">Guardar borrador</button>
+    <button id="btn-publicar" class="btn">Publicar en la app</button>
   </footer>
+
+  <!-- Confirmar el orden antes de publicar -->
+  <div id="modal-publicar" class="modal" hidden>
+    <div class="modal-caja">
+      <h2>Revisa el orden del plan</h2>
+      <p class="suave">Así aparecerán los días en el celular. Si algo no está bien, vuelve al editor y ajústalo antes de publicar.</p>
+      <ol id="orden-lista" class="orden"></ol>
+      <div class="fila fin">
+        <button id="btn-volver" class="btn ghost">Volver al editor</button>
+        <button id="btn-confirmar" class="btn">Confirmar y publicar</button>
+      </div>
+    </div>
+  </div>
 
   <script src="config.js"></script>
   <script src="nube.js"></script>

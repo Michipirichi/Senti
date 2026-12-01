@@ -39,4 +39,5 @@ Todo pasa por un solo proyecto de Apps Script (`apps-script/Codigo.gs`), impleme
 - La app pide esa clave una vez por dispositivo y la usa en cada pedido.
 - Respalda los destacados y comentarios de la Biblia (pestaña *Destacados*).
 - Lee Google Docs con estilos de título (Título 1 = mensaje, Título 2 = título, Título 3 = subtítulo) para armar planes.
+- Los planes se crean como borrador; aparecen en el celular solo al publicarlos (antes se muestra el orden completo para confirmarlo).
 - Guarda los planes como archivos en *Mi Diario/Planes* (privados en Drive; el contenido de los estudios no pasa por este repositorio) y el avance en la pestaña *Progreso*.

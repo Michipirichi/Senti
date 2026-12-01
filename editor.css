@@ -73,3 +73,17 @@ input:focus, textarea:focus { border-color: var(--denim); }
 
 .barra { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 14px 32px; background: #fff; box-shadow: 0 -4px 16px rgba(63,58,77,.08); }
 .barra .suave { margin-right: auto; }
+
+.estado-plan { font-size: .75rem; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+.estado-plan.borrador { background: #fdf0d5; color: #8a6418; }
+.estado-plan.publicado { background: #e3ebe0; color: #4f6b4f; }
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(40, 35, 50, .4); display: grid; place-items: center; padding: 24px; }
+.modal-caja { background: #fff; border-radius: 18px; padding: 24px; width: min(640px, 100%); max-height: 85vh; display: flex; flex-direction: column; }
+.modal-caja h2 { font-size: 1.15rem; margin-bottom: 4px; }
+.orden { list-style: none; overflow: auto; margin: 14px 0; padding-right: 6px; flex: 1; }
+.orden .o-grupo { font-weight: 700; margin: 12px 0 6px; padding: 6px 10px; background: var(--fondo); border-radius: 8px; display: flex; justify-content: space-between; gap: 8px; }
+.orden .o-grupo span { font-weight: 500; font-size: .82rem; color: var(--mu); }
+.orden .o-dia { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; padding: 5px 10px; font-size: .92rem; }
+.orden .o-dia b { color: var(--acc); }
+.orden .o-dia small { color: var(--mu); }
+.fila.fin { justify-content: flex-end; }
