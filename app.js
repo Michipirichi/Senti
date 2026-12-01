@@ -1,0 +1,172 @@
+// ===== Mi Diario — lógica de la página principal =====
+
+const CLAVE_SESION = "miDiario.sesion";
+
+// ---------- Sesión (una vez por dispositivo) ----------
+// Se guarda en el almacenamiento del navegador de este dispositivo.
+// Mientras no se cierre sesión ni se borren los datos del navegador, no se vuelve a pedir.
+function leerSesion() {
+  try {
+    return JSON.parse(localStorage.getItem(CLAVE_SESION));
+  } catch (e) {
+    return null;
+  }
+}
+
+function guardarSesion(datos) {
+  try {
+    localStorage.setItem(CLAVE_SESION, JSON.stringify(datos));
+  } catch (e) {
+    /* si el navegador no permite guardar, la sesión dura solo mientras la página esté abierta */
+  }
+}
+
+async function hashTexto(texto) {
+  if (window.crypto && crypto.subtle) {
+    const bytes = new TextEncoder().encode(texto);
+    const buffer = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  return null;
+}
+
+// ---------- Saludo según la hora ----------
+function saludo(hora) {
+  if (hora >= 5 && hora < 12) return "Buenos días";
+  if (hora >= 12 && hora < 20) return "Buenas tardes";
+  return "Buenas noches";
+}
+
+// ---------- Versículo del día ----------
+// Cambia una vez al día: todos los dispositivos ven el mismo versículo ese día.
+function versiculoDelDia(fecha) {
+  const lista = window.VERSICULOS || [];
+  if (!lista.length) return null;
+  const diaLocal = Date.UTC(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()) / 86400000;
+  // mezcla simple para que el orden no siga la lista
+  const indice = (diaLocal * 7919) % lista.length;
+  return lista[indice];
+}
+
+// ---------- Pintar la página principal ----------
+let ultimoDia = null;
+
+function actualizarInicio() {
+  const sesion = leerSesion();
+  const ahora = new Date();
+  const nombre = sesion && sesion.nombre ? sesion.nombre : "";
+
+  document.getElementById("greeting-text").textContent =
+    nombre ? `${saludo(ahora.getHours())}, ${nombre}` : saludo(ahora.getHours());
+
+  const fechaTexto = ahora.toLocaleDateString("es-CL", {
+    weekday: "long", day: "numeric", month: "long"
+  });
+  document.getElementById("today").textContent = fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1);
+
+  const dia = ahora.toDateString();
+  if (dia !== ultimoDia) {
+    ultimoDia = dia;
+    const v = versiculoDelDia(ahora);
+    if (v) {
+      document.getElementById("verse-text").textContent = `“${v.texto}”`;
+      document.getElementById("verse-ref").textContent = `${v.cita} · RV 1909`;
+    }
+  }
+}
+
+// ---------- Barra lateral ----------
+function abrirMenu(abrir) {
+  document.body.classList.toggle("menu-open", abrir);
+  document.getElementById("sidebar").setAttribute("aria-hidden", String(!abrir));
+  document.getElementById("menu-open").setAttribute("aria-expanded", String(abrir));
+}
+
+// ---------- Aviso "Próximamente" ----------
+let temporizadorToast;
+function mostrarAviso(texto) {
+  const t = document.getElementById("toast");
+  t.textContent = texto;
+  t.classList.add("show");
+  clearTimeout(temporizadorToast);
+  temporizadorToast = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+const NOMBRES = {
+  finanzas: "Finanzas", universidad: "Universidad", biblia: "Biblia",
+  notas: "Notas", calendario: "Calendario"
+};
+
+function irArea(area) {
+  if (area === "inicio") { abrirMenu(false); return; }
+  abrirMenu(false);
+  mostrarAviso(`${NOMBRES[area] || "Esta sección"}: próximamente`);
+}
+
+// ---------- Mostrar la pantalla correcta ----------
+function mostrarApp() {
+  document.getElementById("login").hidden = true;
+  document.getElementById("app").hidden = false;
+  actualizarInicio();
+}
+
+function mostrarLogin() {
+  document.getElementById("app").hidden = true;
+  document.getElementById("login").hidden = false;
+  document.getElementById("login-name").focus();
+}
+
+// ---------- Eventos ----------
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const nombre = document.getElementById("login-name").value.trim();
+  const pin = document.getElementById("login-pin").value.trim();
+  const error = document.getElementById("login-error");
+
+  if (!nombre || !/^\d{4}$/.test(pin)) {
+    error.hidden = false;
+    return;
+  }
+  error.hidden = true;
+
+  guardarSesion({
+    nombre,
+    pinHash: await hashTexto(pin),   // se guarda cifrado; servirá para desbloquear secciones privadas más adelante
+    desde: new Date().toISOString()
+  });
+  mostrarApp();
+});
+
+document.getElementById("menu-open").addEventListener("click", () => abrirMenu(true));
+document.getElementById("menu-close").addEventListener("click", () => abrirMenu(false));
+document.getElementById("scrim").addEventListener("click", () => abrirMenu(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") abrirMenu(false); });
+
+document.querySelectorAll("[data-area]").forEach(el => {
+  el.addEventListener("click", (e) => {
+    e.preventDefault();
+    irArea(el.dataset.area);
+  });
+});
+
+document.getElementById("logout").addEventListener("click", () => {
+  if (confirm("¿Cerrar sesión en este dispositivo?")) {
+    try { localStorage.removeItem(CLAVE_SESION); } catch (e) {}
+    abrirMenu(false);
+    document.getElementById("login-form").reset();
+    mostrarLogin();
+  }
+});
+
+// Actualiza el saludo (y el versículo si cambió el día) cada minuto y al volver a la app
+setInterval(actualizarInicio, 60 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && leerSesion()) actualizarInicio();
+});
+
+// ---------- Arranque ----------
+if (leerSesion()) {
+  mostrarApp();
+} else {
+  mostrarLogin();
+}

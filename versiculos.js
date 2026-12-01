@@ -1,0 +1,35 @@
+// Versículos para "el versículo del día".
+// Traducción: Reina-Valera 1909 (dominio público), con la ortografía actualizada.
+// Para agregar más, copia una línea y cambia el texto y la cita.
+window.VERSICULOS = [
+  { cita: "Juan 3:16", texto: "Porque de tal manera amó Dios al mundo, que haya dado a su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna." },
+  { cita: "Salmos 23:1", texto: "Jehová es mi pastor; nada me faltará." },
+  { cita: "Filipenses 4:13", texto: "Todo lo puedo en Cristo que me fortalece." },
+  { cita: "Proverbios 3:5-6", texto: "Fíate de Jehová de todo tu corazón, y no estribes en tu prudencia. Reconócelo en todos tus caminos, y él enderezará tus veredas." },
+  { cita: "Isaías 41:10", texto: "No temas, que yo soy contigo; no desmayes, que yo soy tu Dios que te esfuerzo: siempre te ayudaré, siempre te sustentaré con la diestra de mi justicia." },
+  { cita: "Josué 1:9", texto: "Mira que te mando que te esfuerces y seas valiente: no temas ni desmayes, porque Jehová tu Dios será contigo en donde quiera que fueres." },
+  { cita: "Mateo 11:28", texto: "Venid a mí todos los que estáis trabajados y cargados, que yo os haré descansar." },
+  { cita: "Salmos 46:1", texto: "Dios es nuestro amparo y fortaleza, nuestro pronto auxilio en las tribulaciones." },
+  { cita: "Romanos 8:28", texto: "Y sabemos que a los que a Dios aman, todas las cosas les ayudan a bien, es a saber, a los que conforme al propósito son llamados." },
+  { cita: "Salmos 119:105", texto: "Lámpara es a mis pies tu palabra, y lumbrera a mi camino." },
+  { cita: "Mateo 6:33", texto: "Mas buscad primeramente el reino de Dios y su justicia, y todas estas cosas os serán añadidas." },
+  { cita: "1 Pedro 5:7", texto: "Echando toda vuestra solicitud en él, porque él tiene cuidado de vosotros." },
+  { cita: "Salmos 37:5", texto: "Encomienda a Jehová tu camino, y espera en él; y él hará." },
+  { cita: "Hebreos 11:1", texto: "Es pues la fe la sustancia de las cosas que se esperan, la demostración de las cosas que no se ven." },
+  { cita: "Salmos 118:24", texto: "Este es el día que hizo Jehová; nos gozaremos y alegraremos en él." },
+  { cita: "Isaías 40:31", texto: "Mas los que esperan a Jehová tendrán nuevas fuerzas; levantarán las alas como águilas, correrán, y no se cansarán, caminarán, y no se fatigarán." },
+  { cita: "Santiago 1:5", texto: "Y si alguno de vosotros tiene falta de sabiduría, demándela a Dios, el cual da a todos abundantemente, y no zahiere; y le será dada." },
+  { cita: "Colosenses 3:23", texto: "Y todo lo que hagáis, hacedlo de ánimo, como al Señor, y no a los hombres." },
+  { cita: "2 Timoteo 1:7", texto: "Porque no nos ha dado Dios el espíritu de temor, sino el de fortaleza, y de amor, y de templanza." },
+  { cita: "Salmos 121:1-2", texto: "Alzaré mis ojos a los montes, de donde vendrá mi socorro. Mi socorro viene de Jehová, que hizo los cielos y la tierra." },
+  { cita: "Proverbios 16:3", texto: "Encomienda a Jehová tus obras, y tus pensamientos serán afirmados." },
+  { cita: "Juan 14:27", texto: "La paz os dejo, mi paz os doy: no como el mundo la da, yo os la doy. No se turbe vuestro corazón, ni tenga miedo." },
+  { cita: "Romanos 12:12", texto: "Gozosos en la esperanza; sufridos en la tribulación; constantes en la oración." },
+  { cita: "Filipenses 4:6", texto: "Por nada estéis afanosos; sino sean notorias vuestras peticiones delante de Dios en toda oración y ruego, con hacimiento de gracias." },
+  { cita: "1 Corintios 16:14", texto: "Todas vuestras cosas sean hechas con caridad." },
+  { cita: "Gálatas 6:9", texto: "No nos cansemos, pues, de hacer bien; que a su tiempo segaremos, si no hubiéremos desmayado." },
+  { cita: "Salmos 34:8", texto: "Gustad, y ved que es bueno Jehová: dichoso el hombre que confiará en él." },
+  { cita: "Miqueas 6:8", texto: "Oh hombre, él te ha declarado qué sea lo bueno, y qué pida de ti Jehová: solamente hacer juicio, y amar misericordia, y humillarte para andar con tu Dios." },
+  { cita: "Lamentaciones 3:22-23", texto: "Es por la misericordia de Jehová que no somos consumidos, porque nunca decayeron sus misericordias. Nuevas son cada mañana; grande es tu fidelidad." },
+  { cita: "Jeremías 29:11", texto: "Porque yo sé los pensamientos que tengo acerca de vosotros, dice Jehová, pensamientos de paz, y no de mal, para daros el fin que esperáis." }
+];

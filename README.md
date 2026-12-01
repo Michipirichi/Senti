@@ -1,1 +1,24 @@
-# miDiario
+# Mi Diario
+
+App web personal, pensada para el celular, para organizar distintas áreas de mi vida: finanzas, universidad, estudio de la Biblia y, más adelante, notas y calendario.
+
+## Estado actual
+- Página principal con saludo según la hora (Buenos días / tardes / noches) y versículo del día (Reina-Valera 1909).
+- Cuatro accesos directos en la mitad inferior: Finanzas, Universidad, Biblia y un cuarto cuadro reservado.
+- Barra lateral colapsable con los accesos.
+- Inicio de sesión una sola vez por dispositivo (nombre + PIN guardados en el navegador).
+- Las secciones todavía no están desarrolladas: muestran "próximamente".
+
+## Archivos
+| Archivo | Qué contiene |
+|---|---|
+| `index.html` | Estructura de la página |
+| `styles.css` | Colores y diseño |
+| `app.js` | Saludo, versículo, menú y sesión |
+| `versiculos.js` | Lista de versículos (se pueden agregar más) |
+| `manifest.json` + `icons/` | Para instalarla en la pantalla de inicio del celular |
+
+## Paleta
+`#fff0f3` fondo · `#ffd3dd` versículo · `#92a1c3` Finanzas · `#bed1e3` Universidad · `#f3a0ad` Biblia · `#cca1c9` 4.º cuadro
+
+Fuentes: Great Vibes (saludo), Italiana (texto) y Georgia cursiva (versículo).
