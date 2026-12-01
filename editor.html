@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Editor de planes · Mi Diario</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header class="cab">
+    <h1><span class="script">Mi Diario</span> · Editor de planes</h1>
+    <a href="planes.html" class="enlace">Ver planes en la app →</a>
+  </header>
+
+  <main class="contenedor">
+
+    <!-- Clave (si este navegador no la tiene guardada) -->
+    <section id="sec-clave" class="tarjeta" hidden>
+      <h2>Conectar con tu Google</h2>
+      <p class="suave">Escribe la clave de Mi Diario. Queda guardada en este navegador.</p>
+      <div class="fila">
+        <input id="clave" type="password" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off">
+        <button id="btn-clave" class="btn">Conectar</button>
+      </div>
+      <p id="clave-error" class="error" hidden></p>
+    </section>
+
+    <div id="zona" hidden>
+      <!-- Planes existentes -->
+      <section class="tarjeta">
+        <div class="fila entre">
+          <h2>Tus planes</h2>
+          <button id="btn-recargar" class="btn ghost">Actualizar</button>
+        </div>
+        <div id="lista-planes" class="lista-planes"><p class="suave">Cargando…</p></div>
+      </section>
+
+      <!-- Nuevo plan -->
+      <section class="tarjeta">
+        <h2>Nuevo plan desde Google Docs</h2>
+        <p class="suave">Pega el enlace de tu documento. El editor usa los estilos de título: <b>Título 1</b> = mensaje, <b>Título 2</b> = título, <b>Título 3</b> = subtítulo. Si un mensaje empieza con «Lectura bíblica: …», esa lectura se usa en sus días.</p>
+        <div class="fila">
+          <input id="enlace-doc" type="url" placeholder="https://docs.google.com/document/d/…">
+          <button id="btn-leer" class="btn">Leer documento</button>
+        </div>
+        <p id="leer-estado" class="suave" hidden></p>
+      </section>
+
+      <!-- Vista previa / edición -->
+      <section id="sec-plan" class="tarjeta" hidden>
+        <div class="fila entre">
+          <h2 id="plan-encabezado">Vista previa</h2>
+          <span id="plan-resumen" class="pildora"></span>
+        </div>
+        <div class="campos">
+          <label>Nombre del plan
+            <input id="plan-nombre" type="text" maxlength="80">
+          </label>
+          <div id="campo-unidad">
+            <span class="etiqueta">Cada día es un…</span>
+            <div class="opciones">
+              <label><input type="radio" name="unidad" value="3" checked> Subtítulo (Título 3)</label>
+              <label><input type="radio" name="unidad" value="2"> Título (Título 2)</label>
+              <label><input type="radio" name="unidad" value="1"> Mensaje completo (Título 1)</label>
+            </div>
+            <p class="suave chica">Cambiar esto vuelve a dividir el documento y borra las uniones y tareas que hayas hecho.</p>
+          </div>
+          <div class="tareas-todas">
+            <span class="etiqueta">Tareas para todos los días (opcional)</span>
+            <div class="fila">
+              <input id="tarea-todas" type="text" placeholder="Ej.: Orar con lo aprendido">
+              <button id="btn-tarea-todas" class="btn ghost">Agregar a todos</button>
+            </div>
+          </div>
+        </div>
+        <div id="grupos"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="barra-guardar" class="barra" hidden>
+    <span id="guardar-estado" class="suave"></span>
+    <button id="btn-cancelar" class="btn ghost">Descartar</button>
+    <button id="btn-guardar" class="btn">Guardar plan</button>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="refs.js"></script>
+  <script src="planes-comun.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Diario">
+  <title>Planes de estudio · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <link rel="stylesheet" href="planes.css">
+  <script>
+    try {
+      var a = JSON.parse(localStorage.getItem("miDiario.lector.ajustes")) || {};
+      if (a.modo === "oscuro") document.documentElement.setAttribute("data-modo", "oscuro");
+      if (a.tam) document.documentElement.style.setProperty("--r-tam", a.tam + "px");
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="rbar">
+    <button id="btn-atras" class="ib" aria-label="Atrás">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div id="titulo-barra" class="barra-titulo"></div>
+    <a href="biblia.html" class="ib" aria-label="Abrir la Biblia">
+      <svg viewBox="0 0 24 24"><path d="M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M11 7v7M8.5 9.5h5"/></svg>
+    </a>
+  </header>
+
+  <div id="estado" class="estado" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="estado-texto">Cargando…</p>
+  </div>
+
+  <!-- Lista de planes -->
+  <main id="v-lista" class="vista" hidden></main>
+
+  <!-- Un plan: mensajes y días -->
+  <main id="v-plan" class="vista" hidden></main>
+
+  <!-- Un día -->
+  <main id="v-dia" class="vista vista-dia" hidden>
+    <div class="dia-cab">
+      <p id="dia-grupo" class="dia-grupo"></p>
+      <div class="dia-nav">
+        <button id="dia-ant" class="ib" aria-label="Día anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="dia-titulo"></h1>
+        <button id="dia-sig" class="ib" aria-label="Día siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="barra-prog"><div id="dia-prog"></div></div>
+      <div id="dia-tabs" class="tabs"></div>
+    </div>
+    <section id="tab-lec" class="tab-cuerpo" hidden></section>
+    <section id="tab-est" class="tab-cuerpo" hidden></section>
+    <section id="tab-tar" class="tab-cuerpo" hidden></section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="refs.js"></script>
+  <script src="planes-comun.js"></script>
+  <script src="planes.js"></script>
+</body>
+</html>

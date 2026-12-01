@@ -22,6 +22,10 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 | `config.js` | Dirección del script de Google (no es secreta) |
 | `nube.js` | Conexión con el script de Google |
 | `apps-script/Codigo.gs` | Código para pegar en Apps Script |
+| `planes.html` / `planes.css` / `planes.js` | Planes de estudio en el celular |
+| `editor.html` / `editor.css` / `editor.js` | Editor de planes (escritorio) |
+| `planes-comun.js` | División del Doc en mensajes y días |
+| `refs.js` | Lectura de citas bíblicas en español (Mr. 1:1-8; Is. 40:3) |
 | `manifest.json` + `icons/` | Para instalarla en la pantalla de inicio del celular |
 
 ## Paleta
@@ -33,4 +37,6 @@ Fuentes: Great Vibes (saludo), Quicksand (texto) y Georgia (texto bíblico).
 Todo pasa por un solo proyecto de Apps Script (`apps-script/Codigo.gs`), implementado como aplicación web.
 - `configurar()` crea en Drive la carpeta **Mi Diario**, la hoja **Mi Diario – datos** y una clave secreta.
 - La app pide esa clave una vez por dispositivo y la usa en cada pedido.
-- Hoy respalda los destacados y comentarios de la Biblia (pestaña *Destacados*).
+- Respalda los destacados y comentarios de la Biblia (pestaña *Destacados*).
+- Lee Google Docs con estilos de título (Título 1 = mensaje, Título 2 = título, Título 3 = subtítulo) para armar planes.
+- Guarda los planes como archivos en *Mi Diario/Planes* (privados en Drive; el contenido de los estudios no pasa por este repositorio) y el avance en la pestaña *Progreso*.

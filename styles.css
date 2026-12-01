@@ -213,6 +213,7 @@ body.menu-open .scrim { opacity: 1; pointer-events: auto; }
   text-decoration: none;
 }
 .nav-item.active { background: var(--cotton); }
+.nav-item.sub { padding-left: 30px; font-size: .95rem; }
 .dot { width: 14px; height: 14px; border-radius: 50%; background: #e4dde6; flex: none; }
 .nav-section {
   margin: 20px 10px 6px;

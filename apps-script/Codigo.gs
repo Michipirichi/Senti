@@ -8,9 +8,11 @@
  * Qué hace por ahora:
  *  - Crea en tu Drive la carpeta "Mi Diario" y la hoja "Mi Diario – datos".
  *  - Respalda y sincroniza los destacados y comentarios de la Biblia.
+ *  - Lee tus Google Docs (títulos 1, 2 y 3) para armar planes de estudio.
+ *  - Guarda los planes en la carpeta "Mi Diario/Planes" y tu avance en la hoja.
  */
 
-const VERSION_API = 1;
+const VERSION_API = 2;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -69,7 +71,13 @@ function doPost(e) {
 
     const acciones = {
       'ping': () => ({ version: VERSION_API }),
-      'marcas.sincronizar': (d) => sincronizarMarcas_(d)
+      'marcas.sincronizar': (d) => sincronizarMarcas_(d),
+      'docs.leer': (d) => leerDocumento_(d),
+      'planes.listar': () => listarPlanes_(),
+      'planes.obtener': (d) => obtenerPlan_(d),
+      'planes.guardar': (d) => guardarPlan_(d),
+      'planes.eliminar': (d) => eliminarPlan_(d),
+      'progreso.sincronizar': (d) => sincronizarProgreso_(d)
     };
     const accion = acciones[pedido.accion];
     if (!accion) return json_({ ok: false, error: 'Acción desconocida: ' + pedido.accion });
@@ -163,7 +171,134 @@ function limpiarMarca_(m) {
 }
 
 /* =====================================================================
- * 4) UTILIDADES
+ * 4) LEER UN GOOGLE DOC (para el editor de planes)
+ *    Devuelve cada párrafo con su nivel: 1, 2 o 3 para Título 1, 2 y 3,
+ *    y 0 para texto normal.
+ * ===================================================================== */
+function leerDocumento_(d) {
+  const id = idDeEnlace_(d.enlace || d.id || '');
+  if (!id) throw new Error('No reconozco ese enlace de Google Docs.');
+  let doc;
+  try { doc = DocumentApp.openById(id); }
+  catch (e) { throw new Error('No pude abrir ese documento. Revisa que sea un Google Doc de tu cuenta.'); }
+  const H = DocumentApp.ParagraphHeading;
+  const niveles = {};
+  niveles[H.HEADING1] = 1; niveles[H.HEADING2] = 2; niveles[H.HEADING3] = 3;
+  const parrafos = [];
+  doc.getBody().getParagraphs().forEach(p => {
+    const texto = p.getText().replace(/\s+$/, '');
+    if (!texto.trim()) return;
+    parrafos.push([niveles[p.getHeading()] || 0, texto]);
+  });
+  return { id: id, titulo: doc.getName(), parrafos: parrafos };
+}
+
+function idDeEnlace_(enlace) {
+  const m = String(enlace).match(/\/d\/([a-zA-Z0-9_-]{20,})/) || String(enlace).match(/^([a-zA-Z0-9_-]{20,})$/);
+  return m ? m[1] : null;
+}
+
+/* =====================================================================
+ * 5) PLANES DE ESTUDIO
+ *    Cada plan es un archivo .json en "Mi Diario/Planes" (privado en tu
+ *    Drive). La pestaña "Planes" de la hoja es el índice.
+ * ===================================================================== */
+const COLUMNAS_PLANES = ['Id', 'Nombre', 'Mensajes', 'Días', 'Archivo', 'Actualizado'];
+
+function carpetaPlanes_() {
+  let c = obtenerPorId_(PROPS.getProperty('PLANES_ID'), id => DriveApp.getFolderById(id));
+  if (!c) {
+    const raiz = DriveApp.getFolderById(PROPS.getProperty('CARPETA_ID'));
+    c = raiz.createFolder('Planes');
+    PROPS.setProperty('PLANES_ID', c.getId());
+  }
+  return c;
+}
+
+function filasPlanes_(hoja) {
+  return hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, COLUMNAS_PLANES.length).getValues() : [];
+}
+
+function listarPlanes_() {
+  const hoja = abrirLibro_().getSheetByName('Planes');
+  return filasPlanes_(hoja).filter(f => f[0]).map(f => ({
+    id: String(f[0]), nombre: f[1], mensajes: Number(f[2]) || 0, dias: Number(f[3]) || 0,
+    actualizado: f[5] instanceof Date ? f[5].getTime() : Number(f[5]) || 0
+  }));
+}
+
+function obtenerPlan_(d) {
+  const hoja = abrirLibro_().getSheetByName('Planes');
+  const fila = filasPlanes_(hoja).find(f => String(f[0]) === String(d.id));
+  if (!fila) throw new Error('No encontré ese plan.');
+  return JSON.parse(DriveApp.getFileById(fila[4]).getBlob().getDataAsString('UTF-8'));
+}
+
+function guardarPlan_(d) {
+  const plan = d.plan;
+  if (!plan || !plan.id || !plan.nombre) throw new Error('El plan no tiene nombre.');
+  plan.actualizado = Date.now();
+  const contenido = JSON.stringify(plan);
+  const hoja = abrirLibro_().getSheetByName('Planes');
+  const filas = filasPlanes_(hoja);
+  const i = filas.findIndex(f => String(f[0]) === plan.id);
+  let archivoId = i >= 0 ? filas[i][4] : null;
+  const archivo = obtenerPorId_(archivoId, id => DriveApp.getFileById(id));
+  if (archivo) {
+    archivo.setContent(contenido);
+    archivo.setName(plan.nombre + '.json');
+  } else {
+    archivoId = carpetaPlanes_().createFile(plan.nombre + '.json', contenido, 'application/json').getId();
+  }
+  const dias = (plan.grupos || []).reduce((n, g) => n + (g.dias || []).length, 0);
+  const valores = [[plan.id, plan.nombre, (plan.grupos || []).length, dias, archivoId, new Date(plan.actualizado)]];
+  hoja.getRange(i >= 0 ? i + 2 : hoja.getLastRow() + 1, 1, 1, COLUMNAS_PLANES.length).setValues(valores);
+  return { id: plan.id, actualizado: plan.actualizado };
+}
+
+function eliminarPlan_(d) {
+  const hoja = abrirLibro_().getSheetByName('Planes');
+  const filas = filasPlanes_(hoja);
+  const i = filas.findIndex(f => String(f[0]) === String(d.id));
+  if (i < 0) return { eliminado: false };
+  const archivo = obtenerPorId_(filas[i][4], id => DriveApp.getFileById(id));
+  if (archivo) archivo.setTrashed(true);   // queda en la papelera de Drive por si te arrepientes
+  hoja.deleteRow(i + 2);
+  return { eliminado: true };
+}
+
+/* =====================================================================
+ * 6) AVANCE DE LOS PLANES
+ *    Pestaña "Progreso": una fila por cada cosa marcada (lectura, estudio
+ *    o tarea de un día). Gana el cambio más reciente, igual que los
+ *    destacados.
+ * ===================================================================== */
+const COLUMNAS_PROGRESO = ['Plan', 'Clave', 'Hecho', 'Actualizado'];
+
+function sincronizarProgreso_(d) {
+  const plan = String(d.plan || '');
+  if (!plan) throw new Error('Falta el plan.');
+  const hoja = abrirLibro_().getSheetByName('Progreso');
+  const todas = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, COLUMNAS_PROGRESO.length).getValues() : [];
+  const otras = [], actual = {};
+  todas.forEach(f => {
+    if (!f[0]) return;
+    if (String(f[0]) === plan) actual[f[1]] = { h: f[2] === true || f[2] === 'TRUE', t: Number(f[3]) || 0 };
+    else otras.push(f);
+  });
+  const delCelular = d.progreso || {};
+  Object.keys(delCelular).forEach(k => {
+    const p = delCelular[k];
+    if (!actual[k] || (p.t || 0) > actual[k].t) actual[k] = { h: !!p.h, t: Number(p.t) || 0 };
+  });
+  const nuevas = otras.concat(Object.keys(actual).sort().map(k => [plan, k, actual[k].h, actual[k].t]));
+  if (hoja.getLastRow() > 1) hoja.getRange(2, 1, hoja.getLastRow() - 1, COLUMNAS_PROGRESO.length).clearContent();
+  if (nuevas.length) hoja.getRange(2, 1, nuevas.length, COLUMNAS_PROGRESO.length).setValues(nuevas);
+  return { progreso: actual };
+}
+
+/* =====================================================================
+ * 7) UTILIDADES
  * ===================================================================== */
 const LIBROS_ = ['GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA','1KI','2KI','1CH','2CH','EZR','NEH','EST','JOB','PSA','PRO','ECC','SNG','ISA','JER','LAM','EZK','DAN','HOS','JOL','AMO','OBA','JON','MIC','NAM','HAB','ZEP','HAG','ZEC','MAL','MAT','MRK','LUK','JHN','ACT','ROM','1CO','2CO','GAL','EPH','PHP','COL','1TH','2TH','1TI','2TI','TIT','PHM','HEB','JAS','1PE','2PE','1JN','2JN','3JN','JUD','REV'];
 const NOMBRES_ = ['Génesis','Éxodo','Levítico','Números','Deuteronomio','Josué','Jueces','Rut','1 Samuel','2 Samuel','1 Reyes','2 Reyes','1 Crónicas','2 Crónicas','Esdras','Nehemías','Ester','Job','Salmos','Proverbios','Eclesiastés','Cantares','Isaías','Jeremías','Lamentaciones','Ezequiel','Daniel','Oseas','Joel','Amós','Abdías','Jonás','Miqueas','Nahúm','Habacuc','Sofonías','Hageo','Zacarías','Malaquías','Mateo','Marcos','Lucas','Juan','Hechos','Romanos','1 Corintios','2 Corintios','Gálatas','Efesios','Filipenses','Colosenses','1 Tesalonicenses','2 Tesalonicenses','1 Timoteo','2 Timoteo','Tito','Filemón','Hebreos','Santiago','1 Pedro','2 Pedro','1 Juan','2 Juan','3 Juan','Judas','Apocalipsis'];
@@ -189,6 +324,8 @@ function abrirLibro_() {
 function prepararHojas_(libro) {
   asegurarHoja_(libro, 'Destacados', COLUMNAS_DESTACADOS, [70, 150, 60, 110, 380, 120, 70]);
   asegurarHoja_(libro, 'Ajustes', ['Clave', 'Valor', 'Actualizado'], [120, 400, 140]);
+  asegurarHoja_(libro, 'Planes', COLUMNAS_PLANES, [140, 260, 80, 60, 260, 140]);
+  asegurarHoja_(libro, 'Progreso', COLUMNAS_PROGRESO, [140, 200, 70, 140]);
   // borra la pestaña vacía que Google crea por defecto
   ['Hoja 1', 'Sheet1'].forEach(n => {
     const h = libro.getSheetByName(n);

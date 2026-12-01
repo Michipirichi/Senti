@@ -816,6 +816,17 @@ $("tam").addEventListener("input", (e) => {
 document.querySelectorAll(".modo").forEach(b => b.addEventListener("click", () => { ajustes.modo = b.dataset.modo; aplicarAjustes(ajustes); }));
 $("btn-ajustes").addEventListener("click", () => { $("velo").hidden = false; $("panel-ajustes").hidden = false; });
 
+// Si llegaste desde un plan de estudio, la flecha atrás vuelve al plan
+(function () {
+  const volver = document.querySelector('.rbar a[href="index.html"]');
+  try {
+    const ref = document.referrer ? new URL(document.referrer) : null;
+    if (volver && ref && ref.origin === location.origin && ref.pathname.endsWith("planes.html")) {
+      volver.addEventListener("click", (e) => { e.preventDefault(); history.back(); });
+    }
+  } catch (e) {}
+})();
+
 // ---------- Inicio ----------
 function iniciarLectura() {
   // biblia.html#JHN.3.16 abre ese pasaje; si no, el último leído; si no, Génesis 1
