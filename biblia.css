@@ -295,3 +295,26 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   transition: opacity .2s ease, transform .2s ease; white-space: nowrap;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Pestañas Versículos / Estudios en Mis destacados */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--r-s1); border-radius: 13px; padding: 4px; margin: 0 auto 10px; max-width: 692px; width: calc(100% - 28px); }
+.seg button { border: 0; border-radius: 10px; padding: 8px; background: transparent; font-weight: 700; font-size: .92rem; color: var(--r-mu); }
+.seg button.activo { background: var(--r-s2); color: var(--r-tx); box-shadow: 0 1px 4px rgba(63, 58, 77, .1); }
+.estudio-grupo { font-weight: 700; font-size: 1rem; margin: 14px 4px 4px; display: flex; align-items: center; gap: 8px; }
+.estudio-grupo .punto { background: var(--m3); }
+.estudio-grupo small { font-weight: 600; font-size: .78rem; color: var(--r-mu); margin-left: auto; }
+.item-frase .dia-nota { font-size: .78rem; font-weight: 600; color: var(--r-mu); margin-bottom: 4px; }
+.item-frase .txt { border-left: 3px solid var(--m3); padding-left: 10px; }
+
+/* Acceso a los planes dentro del selector */
+.acceso-planes {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  border: 0; border-radius: 16px; padding: 14px 16px; margin: 6px 0 4px;
+  background: color-mix(in srgb, var(--m3) 55%, var(--r-s2)); color: var(--r-tx); text-decoration: none;
+}
+.acceso-planes .ic { width: 38px; height: 38px; border-radius: 12px; background: var(--r-s2); display: grid; place-items: center; flex: none; }
+.acceso-planes .ic svg { width: 22px; height: 22px; }
+.acceso-planes b { display: block; font-size: 1rem; }
+.acceso-planes small { display: block; font-size: .82rem; color: var(--r-mu); margin-top: 1px; }
+.acceso-planes .flecha { margin-left: auto; width: 18px; height: 18px; color: var(--r-mu); }
+.item-frase .txt { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }

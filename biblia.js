@@ -557,7 +557,57 @@ function pintarFiltros() {
     cont.appendChild(b);
   });
 }
+let vistaMarcas = "versos";
+function cambiarVistaMarcas(v) {
+  vistaMarcas = v;
+  $("seg-versos").classList.toggle("activo", v === "versos");
+  $("seg-estudios").classList.toggle("activo", v === "estudios");
+  $("marcas-filtros").hidden = v !== "versos";
+  $("btn-editar-nombres").style.visibility = v === "versos" ? "visible" : "hidden";
+  if (v !== "versos") $("marcas-nombres").hidden = true;
+  pintarListaMarcas();
+}
+$("seg-versos").addEventListener("click", () => cambiarVistaMarcas("versos"));
+$("seg-estudios").addEventListener("click", () => cambiarVistaMarcas("estudios"));
+
+// Frases destacadas de los estudios: agrupadas por estudio, con el día anotado
+function pintarFrases() {
+  const lista = $("marcas-lista");
+  lista.innerHTML = "";
+  const frases = Frases.lista();
+  if (!frases.length) {
+    lista.innerHTML = '<p class="vacio">Todavía no tienes frases destacadas. En un plan de estudio, abre la pestaña Estudio y toca una frase para destacarla.</p>';
+    return;
+  }
+  const porPlan = {};
+  frases.forEach(f => (porPlan[f.p] = porPlan[f.p] || { nombre: f.pn, frases: [] }).frases.push(f));
+  const orden = (k) => k.split("|").slice(2).map(Number);
+  const frag = document.createDocumentFragment();
+  Object.values(porPlan).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre))).forEach(g => {
+    const h = document.createElement("p");
+    h.className = "estudio-grupo";
+    h.innerHTML = '<span class="punto"></span><span></span><small></small>';
+    h.children[1].textContent = g.nombre || "Estudio";
+    h.children[2].textContent = `${g.frases.length} frase${g.frases.length > 1 ? "s" : ""}`;
+    frag.appendChild(h);
+    g.frases.sort((a, b) => (a.dn - b.dn) || (orden(a.k)[0] - orden(b.k)[0]) || (orden(a.k)[1] - orden(b.k)[1])).forEach(f => {
+      const it = document.createElement("button");
+      it.className = "item-marca item-frase";
+      it.innerHTML = '<div class="dia-nota"></div><div class="txt"></div>';
+      it.querySelector(".dia-nota").textContent = `Día ${f.dn} · ${f.dt}`;
+      it.querySelector(".txt").textContent = f.x;
+      it.addEventListener("click", () => {
+        location.href = "planes.html#" + new URLSearchParams({ p: f.p, d: f.d, t: "est", f: f.k });
+      });
+      frag.appendChild(it);
+    });
+  });
+  lista.appendChild(frag);
+}
+Frases.alCambiar(() => { if (!$("panel-marcas").hidden && vistaMarcas === "estudios") pintarFrases(); });
+
 function pintarListaMarcas() {
+  if (vistaMarcas === "estudios") return pintarFrases();
   const lista = $("marcas-lista");
   lista.innerHTML = "";
   const pos = (k) => { const [b, c, v] = k.split("."); return orden.indexOf(b) * 1e6 + (+c) * 1e3 + (+v); };
@@ -639,6 +689,7 @@ $("btn-marcas").addEventListener("click", () => {
   if (!biblia) return;
   $("marcas-nombres").hidden = true;
   abrirPanel("panel-marcas");
+  Frases.sincronizar(mostrarAviso);
   pintarFiltros();
   pintarListaMarcas();
 });
@@ -680,6 +731,7 @@ function pintarSelector() {
 
   if (selPaso === "libros") {
     $("sel-titulo").textContent = "Libros";
+    cuerpo.appendChild(accesoPlanes());
     const iNT = orden.indexOf(PRIMER_NT);
     const grupos = [["Antiguo Testamento", orden.slice(0, iNT)], ["Nuevo Testamento", orden.slice(iNT)]];
     grupos.forEach(([nombre, ids]) => {
@@ -719,6 +771,24 @@ $("btn-ref").addEventListener("click", () => {
   abrirPanel("panel-selector");
   pintarSelector();
 });
+
+// Tarjeta "Planes de estudio" arriba de la lista de libros (con el plan en curso, si hay)
+function accesoPlanes() {
+  const a = document.createElement("a");
+  a.className = "acceso-planes";
+  a.href = "planes.html";
+  a.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9l2 2 4-4M9 15h6"/></svg></span>
+    <span><b>Planes de estudio</b><small></small></span>
+    <svg class="flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`;
+  let sub = "Tus estudios por días";
+  try {
+    const indice = (JSON.parse(localStorage.getItem("miDiario.planes.indice")) || []).filter(p => p.publicado !== false);
+    if (indice.length === 1) { sub = "Continuar · " + indice[0].nombre; a.href = "planes.html#" + new URLSearchParams({ p: indice[0].id }); }
+    else if (indice.length > 1) sub = `${indice.length} planes`;
+  } catch (e) {}
+  a.querySelector("small").textContent = sub;
+  return a;
+}
 
 // ---------- Buscador (frases de 3 palabras o más) ----------
 let indice = null;

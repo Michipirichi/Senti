@@ -10,9 +10,10 @@
  *  - Respalda y sincroniza los destacados y comentarios de la Biblia.
  *  - Lee tus Google Docs (títulos 1, 2 y 3) para armar planes de estudio.
  *  - Guarda los planes en la carpeta "Mi Diario/Planes" y tu avance en la hoja.
+ *  - Respalda las frases que destacas en los estudios.
  */
 
-const VERSION_API = 3;
+const VERSION_API = 4;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -77,7 +78,8 @@ function doPost(e) {
       'planes.obtener': (d) => obtenerPlan_(d),
       'planes.guardar': (d) => guardarPlan_(d),
       'planes.eliminar': (d) => eliminarPlan_(d),
-      'progreso.sincronizar': (d) => sincronizarProgreso_(d)
+      'progreso.sincronizar': (d) => sincronizarProgreso_(d),
+      'frases.sincronizar': (d) => sincronizarFrases_(d)
     };
     const accion = acciones[pedido.accion];
     if (!accion) return json_({ ok: false, error: 'Acción desconocida: ' + pedido.accion });
@@ -299,7 +301,49 @@ function sincronizarProgreso_(d) {
 }
 
 /* =====================================================================
- * 7) UTILIDADES
+ * 7) FRASES DESTACADAS DE LOS ESTUDIOS
+ *    Pestaña "Frases": una fila por frase destacada, con el estudio y el
+ *    día al que pertenece. Gana el cambio más reciente.
+ * ===================================================================== */
+const COLUMNAS_FRASES = ['Clave', 'Plan', 'Estudio', 'Día', 'Título del día', 'Frase', 'Actualizado', 'Borrado'];
+
+function sincronizarFrases_(d) {
+  const hoja = abrirLibro_().getSheetByName('Frases');
+  const filas = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, COLUMNAS_FRASES.length).getValues() : [];
+  const actual = {};
+  filas.forEach(f => {
+    const [k, p, pn, dn, dt, x, t, borrado] = f;
+    if (!k) return;
+    const partes = String(k).split('|');
+    actual[k] = (borrado === true || borrado === 'TRUE')
+      ? { borrado: true, t: Number(t) || 0 }
+      : { p: String(p), pn: String(pn), d: partes[1], dn: Number(dn) || 0, dt: String(dt), x: String(x), t: Number(t) || 0 };
+  });
+  const delCelular = d.frases || {};
+  Object.keys(delCelular).forEach(k => {
+    const f = delCelular[k];
+    if (actual[k] && (f.t || 0) <= actual[k].t) return;
+    actual[k] = f.borrado ? { borrado: true, t: Number(f.t) || Date.now() }
+      : { p: String(f.p || ''), pn: String(f.pn || ''), d: String(f.d || ''), dn: Number(f.dn) || 0, dt: String(f.dt || ''), x: String(f.x || '').slice(0, 1500), t: Number(f.t) || Date.now() };
+  });
+  const limite = Date.now() - 90 * 24 * 3600 * 1000;
+  Object.keys(actual).forEach(k => { if (actual[k].borrado && actual[k].t < limite) delete actual[k]; });
+
+  const claves = Object.keys(actual).sort((a, b) => {
+    const A = actual[a], B = actual[b];
+    return String(A.pn || '').localeCompare(String(B.pn || '')) || (A.dn || 0) - (B.dn || 0) || a.localeCompare(b, undefined, { numeric: true });
+  });
+  const nuevas = claves.map(k => {
+    const f = actual[k];
+    return [k, f.p || '', f.pn || '', f.dn || '', f.dt || '', f.x || '', f.t || 0, !!f.borrado];
+  });
+  if (hoja.getLastRow() > 1) hoja.getRange(2, 1, hoja.getLastRow() - 1, COLUMNAS_FRASES.length).clearContent();
+  if (nuevas.length) hoja.getRange(2, 1, nuevas.length, COLUMNAS_FRASES.length).setValues(nuevas);
+  return { frases: actual };
+}
+
+/* =====================================================================
+ * 8) UTILIDADES
  * ===================================================================== */
 const LIBROS_ = ['GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA','1KI','2KI','1CH','2CH','EZR','NEH','EST','JOB','PSA','PRO','ECC','SNG','ISA','JER','LAM','EZK','DAN','HOS','JOL','AMO','OBA','JON','MIC','NAM','HAB','ZEP','HAG','ZEC','MAL','MAT','MRK','LUK','JHN','ACT','ROM','1CO','2CO','GAL','EPH','PHP','COL','1TH','2TH','1TI','2TI','TIT','PHM','HEB','JAS','1PE','2PE','1JN','2JN','3JN','JUD','REV'];
 const NOMBRES_ = ['Génesis','Éxodo','Levítico','Números','Deuteronomio','Josué','Jueces','Rut','1 Samuel','2 Samuel','1 Reyes','2 Reyes','1 Crónicas','2 Crónicas','Esdras','Nehemías','Ester','Job','Salmos','Proverbios','Eclesiastés','Cantares','Isaías','Jeremías','Lamentaciones','Ezequiel','Daniel','Oseas','Joel','Amós','Abdías','Jonás','Miqueas','Nahúm','Habacuc','Sofonías','Hageo','Zacarías','Malaquías','Mateo','Marcos','Lucas','Juan','Hechos','Romanos','1 Corintios','2 Corintios','Gálatas','Efesios','Filipenses','Colosenses','1 Tesalonicenses','2 Tesalonicenses','1 Timoteo','2 Timoteo','Tito','Filemón','Hebreos','Santiago','1 Pedro','2 Pedro','1 Juan','2 Juan','3 Juan','Judas','Apocalipsis'];
@@ -328,6 +372,7 @@ function prepararHojas_(libro) {
   const hp = asegurarHoja_(libro, 'Planes', COLUMNAS_PLANES, [140, 260, 80, 60, 260, 140, 80]);
   if (hp.getRange(1, 7).getValue() !== 'Publicado') hp.getRange(1, 1, 1, COLUMNAS_PLANES.length).setValues([COLUMNAS_PLANES]).setFontWeight('bold').setBackground('#ffd3dd');
   asegurarHoja_(libro, 'Progreso', COLUMNAS_PROGRESO, [140, 200, 70, 140]);
+  asegurarHoja_(libro, 'Frases', COLUMNAS_FRASES, [200, 120, 180, 50, 200, 420, 120, 70]);
   // borra la pestaña vacía que Google crea por defecto
   ['Hoja 1', 'Sheet1'].forEach(n => {
     const h = libro.getSheetByName(n);

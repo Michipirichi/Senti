@@ -1,0 +1,27 @@
+# Pendientes de Mi Diario
+
+## Próximos
+- [ ] Apuntes en Google Docs: reflexiones largas, un documento por estudio, que se abren desde la app
+- [ ] Libros de Drive: ver y abrir los libros en PDF de una carpeta de Drive
+- [ ] Finanzas (con Google Sheets)
+- [ ] Universidad
+- [ ] Calendario (con Google Calendar)
+- [ ] Notas
+- [ ] Decidir la función del cuarto cuadro del inicio (lila)
+
+## Ideas flotantes
+- [ ] App de la Biblia para una amiga (pendiente de conversar con ella qué quiere)
+  - Inicio de sesión con Google, sin script ni clave: datos en su propio Drive (acceso solo a los archivos de la app)
+  - Requiere crear una vez un ID de cliente en Google Cloud y agregar su correo como usuaria de prueba
+  - El editor podría usarse con su cuenta, eligiendo su Doc con el selector de Google
+  - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
+
+## Hecho
+- [x] Página principal: saludo según la hora, versículo del día, 4 cuadros y menú lateral
+- [x] Paleta Cotton Candy, fuentes Great Vibes y Quicksand
+- [x] Lector RV 1909: lectura en cascada, selector, buscador (3 palabras o más), tamaño de letra y modo claro/oscuro
+- [x] Destacados con 4 colores (nombres editables), comentarios con globito, tramos de versículos seguidos y Mis destacados
+- [x] Script de Google: clave por dispositivo y respaldo de destacados en la hoja
+- [x] Acceso a los Planes de estudio desde la Biblia (tarjeta arriba de la lista de libros)
+- [x] Frases destacadas del estudio (Lilac Fizz) y pestaña «Estudios» en Mis destacados, por estudio y con el día anotado
+- [x] Planes de estudio: editor de escritorio que importa Google Docs (Título 1/2/3), borrador y publicación con revisión del orden, días con pestañas Lectura/Estudio/Tareas y avance respaldado

@@ -100,3 +100,8 @@
 .tarea.hecha span:last-child { text-decoration: line-through; color: var(--r-mu); }
 .dia-fin { text-align: center; padding: 14px; color: var(--r-mu); font-size: .9rem; }
 .dia-fin button { margin-top: 10px; }
+
+/* Frases destacadas del estudio */
+.estudio .fr { cursor: pointer; border-radius: 4px; transition: background .25s ease; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.estudio .fr.marcada { background: color-mix(in srgb, var(--m3) var(--m-fuerza), transparent); }
+.estudio .fr.destello { background: var(--r-hl); }

@@ -121,7 +121,7 @@ window.addEventListener("online", () => Object.keys(progresos).forEach(programar
 // ---------- Navegación (#p=plan&d=dia&t=pestaña) ----------
 function ruta() {
   const p = new URLSearchParams(location.hash.slice(1));
-  return { plan: p.get("p"), dia: p.get("d"), tab: p.get("t") };
+  return { plan: p.get("p"), dia: p.get("d"), tab: p.get("t"), frase: p.get("f") };
 }
 function ir(params, reemplazar) {
   const h = "#" + new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
@@ -149,7 +149,7 @@ async function render() {
     const plan = await cargarPlan(r.plan);
     if (yo !== renderando) return;
     if (!r.dia) return pintarPlan(plan);
-    pintarDia(plan, r.dia, r.tab);
+    pintarDia(plan, r.dia, r.tab, r.frase);
   } catch (e) {
     mostrarVista("v-lista");
     $("v-lista").innerHTML = '<p class="vacio"></p>';
@@ -258,7 +258,7 @@ function ubicarDia(plan, id) {
   return { i, todos };
 }
 
-async function pintarDia(plan, diaId, tab) {
+async function pintarDia(plan, diaId, tab, fraseBuscada) {
   const { i, todos } = ubicarDia(plan, diaId);
   if (i < 0) return ir({ p: plan.id }, true);
   const [g, d] = todos[i];
@@ -341,12 +341,39 @@ async function pintarDia(plan, diaId, tab) {
     } else if (tab === "est") {
       const art = document.createElement("article");
       art.className = "estudio";
-      d.bloques.forEach(([nivel, t]) => {
+      d.bloques.forEach(([nivel, t], bi) => {
         const e = document.createElement(nivel === 2 ? "h2" : nivel === 3 ? "h3" : "p");
-        e.textContent = t;
+        if (nivel !== 0) { e.textContent = t; art.appendChild(e); return; }
+        // cada frase se puede tocar para destacarla
+        Frases.dividir(t).forEach((frase, fi) => {
+          const sp = document.createElement("span");
+          sp.className = "fr";
+          sp.dataset.k = `${plan.id}|${d.id}|${bi}|${fi}`;
+          if (Frases.viva(sp.dataset.k)) sp.classList.add("marcada");
+          sp.textContent = frase;
+          e.appendChild(sp);
+        });
         art.appendChild(e);
       });
+      art.addEventListener("click", (ev) => {
+        const sp = ev.target.closest(".fr");
+        if (!sp || String(window.getSelection && window.getSelection()).length) return;
+        const marcada = Frases.alternar(sp.dataset.k, {
+          p: plan.id, pn: plan.nombre, d: d.id, dn: i + 1, dt: d.titulo, x: sp.textContent.trim()
+        });
+        sp.classList.toggle("marcada", marcada);
+        if (!avisoFrases) { aviso(marcada ? "Frase destacada · tócala otra vez para quitarla" : "Frase quitada"); avisoFrases = true; }
+      });
       sec.appendChild(art);
+      if (fraseBuscada) {
+        const obj = art.querySelector(`.fr[data-k="${CSS.escape(fraseBuscada)}"]`);
+        if (obj) setTimeout(() => {
+          obj.scrollIntoView({ block: "center" });
+          obj.classList.add("destello");
+          setTimeout(() => obj.classList.remove("destello"), 1600);
+        }, 60);
+        fraseBuscada = null;
+      }
       if (tieneEst) sec.appendChild(botonMarcar("est", "Marcar estudio como leído", "Estudio leído ✓ (tocar para desmarcar)"));
     } else {
       d.tareas.forEach((t, j) => {
@@ -372,9 +399,14 @@ async function pintarDia(plan, diaId, tab) {
   };
 
   pintarCabecera();
+  const irAFrase = !!fraseBuscada;
   await pintarTab();
-  window.scrollTo(0, 0);
+  if (!irAFrase) window.scrollTo(0, 0);
 }
+let avisoFrases = false;
+Frases.alCambiar(() => {
+  document.querySelectorAll(".fr").forEach(sp => sp.classList.toggle("marcada", Frases.viva(sp.dataset.k)));
+});
 
 function tarjetaLectura(r) {
   const div = document.createElement("div");
@@ -418,6 +450,7 @@ function tarjetaLectura(r) {
     return;
   }
   await render();
+  Frases.sincronizar(aviso);
   const r = ruta();
   if (r.plan) { sincronizados.add(r.plan); sincronizar(r.plan); }
 })();
