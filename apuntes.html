@@ -137,6 +137,30 @@
     </div>
   </section>
 
+  <!-- Hoja: importar notas -->
+  <section id="hoja-importar" class="hoja" hidden aria-label="Importar notas">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo">Importar notas</p>
+    <label class="etq">Guardar en
+      <select id="imp-destino" class="campo-texto"></select>
+    </label>
+    <label class="btn-archivos">
+      <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
+      <span>Elegir archivos (.docx, .doc, .txt)</span>
+      <input id="imp-archivos" type="file" multiple accept=".docx,.doc,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain" hidden>
+    </label>
+    <p class="etq-mini">o pega el link de un Google Doc</p>
+    <div class="fila-cita">
+      <input id="imp-enlace" class="campo-texto" type="url" placeholder="https://docs.google.com/document/d/…">
+      <button id="imp-traer" class="btn-traer">Traer</button>
+    </div>
+    <ul id="imp-lista" class="imp-lista"></ul>
+    <div class="acciones">
+      <span></span><span></span>
+      <button id="imp-cerrar" class="principal">Listo</button>
+    </div>
+  </section>
+
   <!-- Hoja: insertar cita bíblica -->
   <section id="hoja-cita" class="hoja" hidden aria-label="Cita bíblica">
     <div class="hoja-asa"></div>

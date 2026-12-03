@@ -16,7 +16,7 @@
  *    en carpetas, y trae a la app lo que edites directamente en Docs.
  */
 
-const VERSION_API = 9;
+const VERSION_API = 10;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -83,7 +83,8 @@ function doPost(e) {
       'planes.eliminar': (d) => eliminarPlan_(d),
       'progreso.sincronizar': (d) => sincronizarProgreso_(d),
       'frases.sincronizar': (d) => sincronizarFrases_(d),
-      'apuntes.sincronizar': (d) => sincronizarApuntes_(d)
+      'apuntes.sincronizar': (d) => sincronizarApuntes_(d),
+      'apuntes.importar': (d) => importarApunte_(d)
     };
     const accion = acciones[pedido.accion];
     if (!accion) return json_({ ok: false, error: 'Acción desconocida: ' + pedido.accion });
@@ -841,8 +842,46 @@ function segundos_(texto) {
   return String(texto).trim().split(':').map(Number).reduce((s, n) => s * 60 + (n || 0), 0);
 }
 
+/**
+ * Importar: un Google Doc (por su link) o un archivo .docx / .doc que manda el celular.
+ * El archivo se convierte a Google Doc con la API de Drive, se lee y la copia temporal va a la papelera.
+ * Cualquier texto de color se trae como fucsia.
+ */
+function importarApunte_(d) {
+  if (d.enlace) {
+    const id = idDeEnlace_(d.enlace);
+    if (!id) throw new Error('No reconozco ese enlace de Google Docs.');
+    let doc;
+    try { doc = DocumentApp.openById(id); } catch (e) { throw new Error('No pude abrir ese documento.'); }
+    const l = leerBloques_(doc.getBody(), true);
+    return { titulo: l.titulo || doc.getName(), b: l.b };
+  }
+  if (!d.datos) throw new Error('No llegó el archivo.');
+  const bytes = Utilities.base64Decode(d.datos);
+  const tipo = d.tipo || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const meta = { name: 'Importando – ' + (d.nombre || 'apunte'), mimeType: 'application/vnd.google-apps.document',
+    parents: [PROPS.getProperty('CARPETA_ID')] };
+  const limite = 'midiario' + Date.now();
+  const antes = Utilities.newBlob('--' + limite + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) +
+    '\r\n--' + limite + '\r\nContent-Type: ' + tipo + '\r\n\r\n').getBytes();
+  const despues = Utilities.newBlob('\r\n--' + limite + '--').getBytes();
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+    method: 'post', contentType: 'multipart/related; boundary=' + limite,
+    payload: antes.concat(bytes, despues),
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true
+  });
+  if (r.getResponseCode() >= 300) throw new Error('Drive no pudo convertir el archivo (' + r.getResponseCode() + ').');
+  const idTemp = JSON.parse(r.getContentText()).id;
+  try {
+    const l = leerBloques_(DocumentApp.openById(idTemp).getBody(), true);
+    return { titulo: l.titulo || String(d.nombre || 'Apunte').replace(/\.[^.]+$/, ''), b: l.b };
+  } finally {
+    try { DriveApp.getFileById(idTemp).setTrashed(true); } catch (e) {}
+  }
+}
+
 /** Devuelve { b: bloques, titulo } — el título es el primer párrafo con estilo "Título", si existe. */
-function leerBloques_(cuerpo) {
+function leerBloques_(cuerpo, cualquierColor) {
   const H = DocumentApp.ParagraphHeading;
   const bloques = [];
   let titulo = '';
@@ -883,7 +922,8 @@ function leerBloques_(cuerpo) {
         const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
         const enlace = String(tx.getLinkUrl(ini) || '');
         const esMinuto = /(youtu|facebook\.com|fb\.watch|drive\.google)/.test(enlace) && /[?&#]t=\d+/.test(enlace);
-        const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + (col === FUCSIA ? 'f' : '');
+        const destacado = col === FUCSIA || (cualquierColor && col && !/^#(000000|000|1f1f1f|202124|222222|333333|434343|595959|666666)$/.test(col));
+        const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + (destacado ? 'f' : '');
         const x = texto.slice(ini, fin);
         if (r.length && r[r.length - 1][1] === fl) r[r.length - 1][0] += x; else r.push([x, fl]);
       });

@@ -179,3 +179,18 @@
 .cita-previa { max-height: 150px; overflow: auto; font-family: Georgia, serif; font-style: italic; font-size: .92rem; line-height: 1.5;
   background: var(--r-bg); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
 .barra-formato .b-cita { color: var(--r-acc); }
+
+/* Importar */
+.enlace-importar { display: block; margin: 18px auto 0; border: 0; background: transparent; color: var(--r-mu); font-weight: 600; font-size: .88rem; text-decoration: underline; text-underline-offset: 3px; }
+.btn-archivos {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 4px;
+  border: 1.5px dashed var(--r-sel); border-radius: 12px; padding: 14px; font-weight: 700; color: var(--r-acc); cursor: pointer;
+}
+.btn-archivos svg { width: 20px; height: 20px; }
+.btn-traer { border: 0; border-radius: 12px; background: var(--r-s1); font-weight: 700; margin-bottom: 4px; }
+.imp-lista { list-style: none; margin: 8px 0 0; max-height: 160px; overflow: auto; }
+.imp-lista li { display: flex; justify-content: space-between; gap: 8px; font-size: .88rem; padding: 6px 2px; border-bottom: 1px solid var(--r-s1); }
+.imp-lista li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-lista .ok { color: #4f8a4f; font-weight: 700; flex: none; }
+.imp-lista .mal { color: #b3475f; font-weight: 700; flex: none; text-align: right; }
+.imp-lista .va { color: var(--r-mu); flex: none; }

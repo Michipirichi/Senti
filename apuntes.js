@@ -358,6 +358,13 @@ function render() {
     v.insertAdjacentHTML("beforeend", `<p class="vacio">${esSerie ? "Esta serie todavía no tiene capítulos." : "Esta carpeta está vacía."}</p>`);
   }
 
+  // importar (discreto, al final de la lista)
+  const imp = document.createElement("button");
+  imp.className = "enlace-importar";
+  imp.textContent = "Importar notas…";
+  imp.addEventListener("click", () => abrirImportar(r.c || ""));
+  v.appendChild(imp);
+
   // botones flotantes
   const bf = document.createElement("div");
   bf.className = "botones-flotantes";
@@ -455,6 +462,89 @@ let tBuscar;
 $("buscar-texto").addEventListener("input", () => { clearTimeout(tBuscar); tBuscar = setTimeout(buscarApuntes, 200); });
 $("btn-buscar").addEventListener("click", () => { if (!ruta().b) location.hash = "#buscar"; });
 
+// ---------- Importar notas ----------
+function abrirImportar(ca) {
+  const sel = $("imp-destino");
+  sel.innerHTML = "";
+  const opt = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
+  opt("", "Sin carpeta");
+  hijosDe("").forEach(([id, c]) => {
+    opt(id, (c.tipo === "serie" ? "▸ " : "") + c.n);
+    if (c.tipo === "carpeta") hijosDe(id).forEach(([id2, s2]) => opt(id2, "    ▸ " + s2.n));
+  });
+  sel.value = ca || "";
+  $("imp-lista").innerHTML = "";
+  $("imp-enlace").value = "";
+  $("velo").hidden = false; $("hoja-importar").hidden = false;
+}
+function filaImportacion(nombre) {
+  const li = document.createElement("li");
+  li.innerHTML = '<span></span><span class="va">Importando…</span>';
+  li.firstChild.textContent = nombre;
+  $("imp-lista").appendChild(li);
+  return (ok, msg) => { li.lastChild.className = ok ? "ok" : "mal"; li.lastChild.textContent = msg; };
+}
+async function guardarImportado(titulo, bloques) {
+  const ca = $("imp-destino").value;
+  const id = nuevoId("a");
+  const enSerie = ca && carpetas[ca] && carpetas[ca].tipo === "serie";
+  const o = enSerie ? apuntesDe(ca, true).reduce((m, [, a]) => Math.max(m, a.o || 0), 0) + 1 : 0;
+  const t = Date.now();
+  indice[id] = { ti: (titulo || "Apunte importado").slice(0, 120), ca, o, v: "", t, res: textoPlano(bloques).slice(0, 160) };
+  await dbGuardar("apunte:" + id, { b: bloques, t });
+  pendientes[id] = true;
+  guardarTodo();
+}
+const leerBase64 = (archivo) => new Promise((ok, mal) => {
+  const fr = new FileReader();
+  fr.onload = () => ok(String(fr.result).split(",")[1] || "");
+  fr.onerror = () => mal(fr.error);
+  fr.readAsDataURL(archivo);
+});
+function txtABloques(texto) {
+  const b = texto.replace(/\r\n?/g, "\n").split("\n").map(l => ({ t: "p", r: l.trim() ? [[l, ""]] : [] }));
+  while (b.length && !b[b.length - 1].r.length) b.pop();
+  return b;
+}
+const avisoScript = (e) => /desconocida/i.test(e.message) ? "Falta actualizar el script de Google" : e.sinConexion ? "Sin conexión" : e.message;
+$("imp-archivos").addEventListener("change", async () => {
+  const archivos = [...$("imp-archivos").files];
+  $("imp-archivos").value = "";
+  for (const f of archivos) {
+    const listo = filaImportacion(f.name);
+    try {
+      const nombre = f.name.replace(/\.[^.]+$/, "");
+      if (/\.txt$/i.test(f.name) || f.type === "text/plain") {
+        await guardarImportado(nombre, txtABloques(await f.text()));
+      } else {
+        if (!Nube.activa()) throw new Error("Los .docx y .doc se convierten con el script de Google");
+        if (f.size > 10 * 1024 * 1024) throw new Error("Es muy grande (máximo 10 MB)");
+        const r = await Nube.llamar("apuntes.importar", {
+          nombre: f.name, tipo: f.type || (/\.doc$/i.test(f.name) ? "application/msword" : ""), datos: await leerBase64(f)
+        });
+        await guardarImportado(r.titulo || nombre, r.b || []);
+      }
+      listo(true, "✓ Importado");
+    } catch (e) { listo(false, avisoScript(e)); }
+  }
+  render();
+  programarSync(500);
+});
+$("imp-traer").addEventListener("click", async () => {
+  const enlace = $("imp-enlace").value.trim();
+  if (!enlace) { $("imp-enlace").focus(); return; }
+  const listo = filaImportacion("Google Doc");
+  try {
+    const r = await Nube.llamar("apuntes.importar", { enlace });
+    await guardarImportado(r.titulo, r.b || []);
+    listo(true, "✓ " + (r.titulo || "Importado"));
+    $("imp-enlace").value = "";
+    render();
+    programarSync(500);
+  } catch (e) { listo(false, avisoScript(e)); }
+});
+$("imp-cerrar").addEventListener("click", cerrarHojas);
+
 // ---------- Carpetas ----------
 let hojaC = null;
 function abrirHojaCarpeta(id, padre, tipo) {
@@ -498,7 +588,7 @@ function pintarTipo() {
 }
 document.querySelectorAll("#hc-tipo button").forEach(b => b.addEventListener("click", () => { hojaC.tipo = b.dataset.tipo; pintarTipo(); }));
 document.querySelectorAll("#hc-modo button").forEach(b => b.addEventListener("click", () => { hojaC.modo = b.dataset.modo; hojaC.modoElegido = true; pintarTipo(); }));
-function cerrarHojas() { ["velo", "hoja-carpeta", "hoja-apunte", "hoja-cita"].forEach(x => $(x).hidden = true); }
+function cerrarHojas() { ["velo", "hoja-carpeta", "hoja-apunte", "hoja-cita", "hoja-importar"].forEach(x => $(x).hidden = true); }
 $("velo").addEventListener("click", cerrarHojas);
 $("hc-cancelar").addEventListener("click", cerrarHojas);
 $("hc-guardar").addEventListener("click", () => {
