@@ -45,7 +45,7 @@ function aviso(t) { const el = $("toast"); el.textContent = t; el.classList.add(
 function estado(e) { $("estado-sync").className = "estado-sync " + (e || ""); }
 
 // ---------- Bloques <-> HTML ----------
-// Bloques: [{ t: 'p' | 'h' | 'ul' | 'ol', r: [[texto, 'bif']] }]  b = negrita, i = cursiva, t = minuto del video
+// Bloques: [{ t: 'p' | 'h' (título) | 'h3' (subtítulo) | 'ul' | 'ol', r: [[texto, 'bif']] }]  b = negrita, i = cursiva, t = minuto del video
 // Color (uno): f = fucsia, r = rosa, l = lila, d = denim, p = polar, m = menta · Tamaño: s = pequeña, g = grande
 const esc = (s) => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const COLORES_TEXTO = [
@@ -97,7 +97,8 @@ function bloquesAHTML(bloques) {
       return;
     }
     if (lista) { s += `</${lista}>`; lista = null; }
-    s += b.t === "h" ? `<h2>${runsHTML(b.r) || "<br>"}</h2>` : `<div>${runsHTML(b.r) || "<br>"}</div>`;
+    const tag = b.t === "h" ? "h2" : b.t === "h3" ? "h3" : "div";
+    s += `<${tag}>${runsHTML(b.r) || "<br>"}</${tag}>`;
   });
   if (lista) s += `</${lista}>`;
   return s;
@@ -195,7 +196,7 @@ function htmlABloques(raiz) {
         });
       } else if (/^H[1-6]$/.test(tag)) {
         cerrar();
-        const b = { t: "h", r: [] }; agregarRuns(n, b.r, true); out.push(b);
+        const b = { t: /^H[12]$/.test(tag) ? "h" : "h3", r: [] }; agregarRuns(n, b.r, true); out.push(b);
       } else {
         cerrar();
         if ([...n.childNodes].some(c => c.nodeType === 1 && BLOQUE.has(c.tagName))) contenedor(n);
@@ -697,7 +698,74 @@ function pintarEditorDesde(b) {
   $("ed-texto").innerHTML = bloquesAHTML(b);
   editorSucio = false;
   reiniciarHistorial();
+  pintarIndice();
 }
+
+// ---------- Índice: títulos y subtítulos del apunte en un panel a la izquierda ----------
+let titulosIndice = [];
+function pintarIndice() {
+  const ed = $("ed-texto");
+  titulosIndice = [...ed.querySelectorAll("h2, h3")].filter(h => h.textContent.trim());
+  $("btn-indice").hidden = !abierto || !titulosIndice.length;
+  if (!titulosIndice.length) { cerrarIndice(); return; }
+  const lista = $("indice-lista");
+  lista.innerHTML = "";
+  titulosIndice.forEach((h, i) => {
+    const b = document.createElement("button");
+    b.className = "indice-item" + (h.tagName === "H3" ? " sub" : "");
+    b.textContent = h.textContent.trim();
+    b.addEventListener("click", () => irATitulo(i));
+    lista.appendChild(b);
+  });
+  marcarTituloActual();
+}
+function margenSuperior() {
+  const barra = document.querySelector(".barra-formato");
+  return barra ? barra.getBoundingClientRect().bottom + 10 : 120;
+}
+function irATitulo(i) {
+  const h = titulosIndice[i];
+  if (!h) return;
+  window.scrollTo({ top: window.scrollY + h.getBoundingClientRect().top - margenSuperior(), behavior: "smooth" });
+}
+function marcarTituloActual() {
+  if ($("indice").hidden) return;
+  const lim = margenSuperior() + 24;
+  let actual = 0;
+  titulosIndice.forEach((h, i) => { if (h.getBoundingClientRect().top <= lim) actual = i; });
+  $("indice-lista").querySelectorAll(".indice-item").forEach((b, i) => b.classList.toggle("activo", i === actual));
+  const act = $("indice-lista").children[actual];
+  if (act) {
+    const p = $("indice"), r = act.getBoundingClientRect(), rp = p.getBoundingClientRect();
+    if (r.top < rp.top + 30 || r.bottom > rp.bottom - 10) p.scrollTop += r.top - rp.top - 60;
+  }
+}
+function abrirIndice() {
+  const top = document.querySelector(".rbar").getBoundingClientRect().bottom;
+  $("indice").style.top = Math.round(top) + "px";
+  $("indice").hidden = false;
+  document.body.classList.add("con-indice");
+  $("btn-indice").classList.add("activo");
+  marcarTituloActual();
+}
+function cerrarIndice() {
+  $("indice").hidden = true;
+  document.body.classList.remove("con-indice");
+  $("btn-indice").classList.remove("activo");
+}
+$("btn-indice").addEventListener("click", () => ($("indice").hidden ? abrirIndice() : cerrarIndice()));
+window.addEventListener("scroll", () => { if (!$("indice").hidden) requestAnimationFrame(marcarTituloActual); }, { passive: true });
+(() => {   // deslizar el panel hacia la izquierda lo cierra
+  let x0 = null, y0 = 0;
+  $("indice").addEventListener("touchstart", e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  $("indice").addEventListener("touchend", e => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.5) cerrarIndice();
+  }, { passive: true });
+})();
+let tIndice;
 async function guardarEditor() {
   if (!abierto || !editorSucio) return;
   clearTimeout(tGuardar);
@@ -713,6 +781,8 @@ async function guardarEditor() {
 }
 async function cerrarEditor() {
   if (!abierto) return;
+  cerrarIndice();
+  $("btn-indice").hidden = true;
   await guardarEditor();
   const id = abierto;
   abierto = null;
@@ -723,6 +793,8 @@ async function cerrarEditor() {
   else if (Object.keys(pendientes).length) programarSync(300);
 }
 $("ed-texto").addEventListener("input", () => {
+  clearTimeout(tIndice);
+  tIndice = setTimeout(pintarIndice, 500);
   clearTimeout(tFoto);
   tFoto = setTimeout(tomarFoto, 600);   // una foto por cada pausa al escribir
   editorSucio = true;
@@ -1089,8 +1161,9 @@ function comando(cmd) {
   if (cmd === "minuto") { insertarMinuto(); editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 700); tomarFoto(); return; }
   if (cmd === "formato") { abrirMenuFormato(); return; }
   if (cmd === "titulo") {
+    // T va rotando: texto → título → subtítulo → texto
     const bloque = (document.queryCommandValue("formatBlock") || "").toLowerCase();
-    document.execCommand("formatBlock", false, bloque === "h2" ? "div" : "h2");
+    document.execCommand("formatBlock", false, bloque === "h2" ? "h3" : bloque === "h3" ? "div" : "h2");
   } else {
     document.execCommand(cmd, false, null);
   }
@@ -1099,6 +1172,7 @@ function comando(cmd) {
   tGuardar = setTimeout(guardarEditor, 700);
   tomarFoto();
   marcarBotones();
+  if (cmd === "titulo") pintarIndice();
 }
 document.querySelectorAll(".barra-formato button").forEach(b => {
   // mousedown evita que se pierda la selección al tocar el botón
@@ -1114,7 +1188,11 @@ function marcarBotones() {
     try {
       if (!dentro) on = false;
       else if (c === "formato") { pintarBotonFormato(); on = false; }
-      else if (c === "titulo") on = (document.queryCommandValue("formatBlock") || "").toLowerCase() === "h2";
+      else if (c === "titulo") {
+        const fb = (document.queryCommandValue("formatBlock") || "").toLowerCase();
+        on = fb === "h2" || fb === "h3";
+        b.classList.toggle("sub", fb === "h3");
+      }
       else on = document.queryCommandState(c);
     } catch (e) {}
     b.classList.toggle("activo", on);

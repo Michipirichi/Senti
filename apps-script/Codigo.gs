@@ -16,7 +16,7 @@
  *    en carpetas, y trae a la app lo que edites directamente en Docs.
  */
 
-const VERSION_API = 12;
+const VERSION_API = 13;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -793,7 +793,7 @@ function sincronizarApuntes_(d) {
 }
 
 /**
- * Bloques: [{ t: 'p' | 'h' | 'ul' | 'ol', r: [[texto, 'bif']] }]
+ * Bloques: [{ t: 'p' | 'h' (Título 2) | 'h3' (Título 3) | 'ul' | 'ol', r: [[texto, 'bif']] }]
  * b = negrita, i = cursiva; color f/r/l/d/p/m (fucsia, rosa, lila, denim, polar, menta);
  * tamaño s (pequeña) o g (grande); t = minuto del video. Si viene titulo, va arriba con estilo "Título".
  */
@@ -839,11 +839,11 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
     } else {
       p = parrafo(texto);
     }
-    if (p.setHeading) p.setHeading(bl.t === 'h' ? H.HEADING2 : H.NORMAL);
+    if (p.setHeading) p.setHeading(bl.t === 'h' ? H.HEADING2 : bl.t === 'h3' ? H.HEADING3 : H.NORMAL);
     if (!texto) return;
     const tx = p.editAsText();
     tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null);
-    const esTitulo = bl.t === 'h';
+    const esTitulo = bl.t === 'h' || bl.t === 'h3';
     if (!esTitulo) tx.setFontSize(TAMANOS_.n);
     let pos = 0;
     (bl.r || []).forEach(([x, fl]) => {
@@ -937,7 +937,8 @@ function leerBloques_(cuerpo, cualquierColor) {
     } else if (tipo === DocumentApp.ElementType.PARAGRAPH) {
       const h = el.asParagraph().getHeading();
       if (h === H.TITLE) { if (!titulo && !bloques.length) { titulo = el.asParagraph().getText().trim(); continue; } }
-      if (h !== H.NORMAL && h !== H.SUBTITLE) t = 'h';
+      if (h === H.HEADING1 || h === H.HEADING2) t = 'h';
+      else if (h !== H.NORMAL && h !== H.SUBTITLE) t = 'h3';   // Título 3, 4…: subtítulo
     } else {
       continue;   // tablas, imágenes, etc.: la app no las muestra
     }
@@ -963,7 +964,7 @@ function leerBloques_(cuerpo, cualquierColor) {
         const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
         const enlace = String(tx.getLinkUrl(ini) || '');
         const esMinuto = /(youtu|facebook\.com|fb\.watch|drive\.google)/.test(enlace) && /[?&#]t=\d+/.test(enlace);
-        const tam = t === 'h' ? null : tx.getFontSize(ini);
+        const tam = t !== 'p' && t !== 'ul' && t !== 'ol' ? null : tx.getFontSize(ini);
         const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + letraColor_(col, cualquierColor) +
           (tam && tam <= 9.5 ? 's' : tam && tam >= 13 ? 'g' : '');
         const x = texto.slice(ini, fin);

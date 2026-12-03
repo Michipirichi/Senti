@@ -17,6 +17,8 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Apuntes: índice de títulos en un panel a la izquierda (salta al título y marca dónde vas) y segundo nivel de título (subtítulo = Título 3 en Docs); la T rota texto → título → subtítulo
+- [x] Apuntes: se conservan los espacios al inicio de la línea (sangría)
 - [x] Apuntes: citas más sutiles (referencia rosada, cursiva y con subrayado punteado; texto siempre en cursiva, sin negrita), 6 colores de letra (fucsia, rosa, lila, denim, polar, menta) y 3 tamaños (botón A), también en Docs
 - [x] Menta como sexto color de carpetas y series, y quinto color de los destacados de la Biblia (nombre editable)
 - [x] Cumpleaños del día en el inicio (píldora chica bajo el saludo) y con 🎂 en el calendario
