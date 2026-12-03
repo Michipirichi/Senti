@@ -306,15 +306,4 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .item-frase .dia-nota { font-size: .78rem; font-weight: 600; color: var(--r-mu); margin-bottom: 4px; }
 .item-frase .txt { border-left: 3px solid var(--m3); padding-left: 10px; }
 
-/* Acceso a los planes dentro del selector */
-.acceso-planes {
-  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
-  border: 0; border-radius: 16px; padding: 14px 16px; margin: 6px 0 4px;
-  background: color-mix(in srgb, var(--m3) 55%, var(--r-s2)); color: var(--r-tx); text-decoration: none;
-}
-.acceso-planes .ic { width: 38px; height: 38px; border-radius: 12px; background: var(--r-s2); display: grid; place-items: center; flex: none; }
-.acceso-planes .ic svg { width: 22px; height: 22px; }
-.acceso-planes b { display: block; font-size: 1rem; }
-.acceso-planes small { display: block; font-size: .82rem; color: var(--r-mu); margin-top: 1px; }
-.acceso-planes .flecha { margin-left: auto; width: 18px; height: 18px; color: var(--r-mu); }
 .item-frase .txt { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }

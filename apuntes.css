@@ -102,3 +102,16 @@
 .acciones .peligro { background: color-mix(in srgb, #e0798f 25%, var(--r-s2)); color: #93384f; }
 .enlace-doc { display: block; margin: 4px 2px 4px; color: var(--r-acc); font-weight: 700; text-decoration: none; }
 #hoja-carpeta .hoja-titulo, #hoja-apunte .hoja-titulo { text-transform: none; letter-spacing: 0; font-size: 1.05rem; color: var(--r-tx); }
+.barra-formato button:disabled { opacity: .35; }
+
+/* Tarjeta de Planes de estudio dentro de Apuntes */
+.acceso-planes {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; text-decoration: none;
+  border-radius: 18px; padding: 14px 16px; margin: 4px 0 6px; color: #3f3a4d;
+  background: linear-gradient(0deg, var(--k4), var(--k4)); box-shadow: 0 4px 12px rgba(63, 58, 77, .08);
+}
+.acceso-planes .ic { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.7); display: grid; place-items: center; flex: none; }
+.acceso-planes .ic svg { width: 22px; height: 22px; }
+.acceso-planes b { display: block; font-size: 1rem; }
+.acceso-planes small { display: block; font-size: .82rem; opacity: .75; margin-top: 1px; }
+.acceso-planes .flecha { margin-left: auto; width: 18px; height: 18px; opacity: .6; }

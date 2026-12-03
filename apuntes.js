@@ -269,6 +269,7 @@ function render() {
 
   if (!c) {
     v.insertAdjacentHTML("beforeend", '<h1 class="titulo-script">Apuntes</h1>');
+    v.appendChild(accesoPlanes());
   } else {
     const cab = document.createElement("div");
     cab.className = "cab-carpeta";
@@ -335,6 +336,22 @@ function render() {
     else abrirHojaCarpeta(null, r.c || "", b.dataset.n);
   }));
   v.appendChild(bf);
+}
+
+// Tarjeta "Planes de estudio" (los planes viven dentro de Apuntes)
+function accesoPlanes() {
+  const a = document.createElement("a");
+  a.className = "acceso-planes";
+  a.href = "planes.html";
+  a.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9l2 2 4-4M9 15h6"/></svg></span>
+    <span><b>Planes de estudio</b><small></small></span>
+    <svg class="flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`;
+  let sub = "Tus estudios por días";
+  const planes = leerLS("miDiario.planes.indice", []).filter(p => p.publicado !== false);
+  if (planes.length === 1) { sub = "Continuar · " + planes[0].nombre; a.href = "planes.html#" + new URLSearchParams({ p: planes[0].id }); }
+  else if (planes.length > 1) sub = `${planes.length} planes`;
+  a.querySelector("small").textContent = sub;
+  return a;
 }
 
 // ---------- Carpetas ----------
@@ -431,6 +448,7 @@ async function abrirEditor(id) {
 function pintarEditorDesde(b) {
   $("ed-texto").innerHTML = bloquesAHTML(b);
   editorSucio = false;
+  reiniciarHistorial();
 }
 async function guardarEditor() {
   if (!abierto || !editorSucio) return;
@@ -456,6 +474,8 @@ async function cerrarEditor() {
   else if (Object.keys(pendientes).length) programarSync(300);
 }
 $("ed-texto").addEventListener("input", () => {
+  clearTimeout(tFoto);
+  tFoto = setTimeout(tomarFoto, 600);   // una foto por cada pausa al escribir
   editorSucio = true;
   estado("pendiente");
   clearTimeout(tGuardar);
@@ -471,9 +491,75 @@ $("ed-titulo").addEventListener("input", () => {
 });
 $("ed-titulo").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("ed-texto").focus(); } });
 
+// ---------- Deshacer y rehacer ----------
+// Se guardan "fotos" del texto (con la posición del cursor) mientras escribes y antes de cada formato.
+let historial = [], posHist = -1, tFoto = null;
+function posCursor() {
+  const ed = $("ed-texto"), sel = getSelection();
+  if (!sel.rangeCount || !ed.contains(sel.anchorNode)) return null;
+  const r = document.createRange();
+  r.selectNodeContents(ed);
+  r.setEnd(sel.anchorNode, sel.anchorOffset);
+  return r.toString().length;
+}
+function ponerCursor(pos) {
+  const ed = $("ed-texto");
+  if (pos == null) return;
+  const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+  let n, resto = pos;
+  while ((n = w.nextNode())) {
+    if (resto <= n.nodeValue.length) {
+      const r = document.createRange(); r.setStart(n, resto); r.collapse(true);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      return;
+    }
+    resto -= n.nodeValue.length;
+  }
+}
+function reiniciarHistorial() {
+  historial = [{ html: $("ed-texto").innerHTML, pos: null }];
+  posHist = 0;
+  clearTimeout(tFoto);
+  botonesHistorial();
+}
+function tomarFoto() {
+  clearTimeout(tFoto);
+  const html = $("ed-texto").innerHTML;
+  if (historial[posHist] && historial[posHist].html === html) return;
+  historial = historial.slice(0, posHist + 1);
+  historial.push({ html, pos: posCursor() });
+  if (historial.length > 150) historial.shift();
+  posHist = historial.length - 1;
+  botonesHistorial();
+}
+function moverHistorial(paso) {
+  tomarFoto();   // guarda lo último que escribiste antes de deshacer
+  const nuevo = posHist + paso;
+  if (nuevo < 0 || nuevo >= historial.length) return;
+  posHist = nuevo;
+  const f = historial[posHist];
+  $("ed-texto").innerHTML = f.html;
+  $("ed-texto").focus();
+  // al deshacer, el cursor vuelve a donde estaba el cambio deshecho
+  const ref = paso < 0 ? historial[posHist + 1] : f;
+  if (ref && ref.pos != null) ponerCursor(Math.min(ref.pos, $("ed-texto").textContent.length));
+  editorSucio = true;
+  estado("pendiente");
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(guardarEditor, 700);
+  botonesHistorial();
+}
+function botonesHistorial() {
+  document.querySelector('[data-cmd="deshacer"]').disabled = posHist <= 0;
+  document.querySelector('[data-cmd="rehacer"]').disabled = posHist >= historial.length - 1;
+}
+
 // ---------- Barra de formato ----------
 function comando(cmd) {
+  if (cmd === "deshacer") return moverHistorial(-1);
+  if (cmd === "rehacer") return moverHistorial(1);
   $("ed-texto").focus();
+  tomarFoto();
   if (cmd === "fucsia") {
     const fuc = getComputedStyle(document.documentElement).getPropertyValue("--fucsia").trim();
     const actual = document.queryCommandValue("foreColor");
@@ -489,6 +575,7 @@ function comando(cmd) {
   editorSucio = true;
   clearTimeout(tGuardar);
   tGuardar = setTimeout(guardarEditor, 700);
+  tomarFoto();
   marcarBotones();
 }
 document.querySelectorAll(".barra-formato button").forEach(b => {
@@ -512,6 +599,12 @@ function marcarBotones() {
   });
 }
 document.addEventListener("selectionchange", marcarBotones);
+$("ed-texto").addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); moverHistorial(-1); }
+  else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); moverHistorial(1); }
+});
 
 // ---------- Opciones del apunte ----------
 function actualizarHojaApunte() {
@@ -553,6 +646,14 @@ $("ha-borrar").addEventListener("click", () => {
   abierto = null;
   guardarTodo(); cerrarHojas(); programarSync(500);
   ir(vuelta ? { c: vuelta } : null);
+});
+
+// Antes de ir a la Biblia se guarda lo que estabas escribiendo
+$("btn-biblia").addEventListener("click", async (e) => {
+  if (!abierto || !editorSucio) return;
+  e.preventDefault();
+  await guardarEditor();
+  location.href = "biblia.html";
 });
 
 // ---------- Inicio ----------

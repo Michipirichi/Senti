@@ -738,7 +738,6 @@ function pintarSelector() {
 
   if (selPaso === "libros") {
     $("sel-titulo").textContent = "Libros";
-    cuerpo.appendChild(accesoPlanes());
     const iNT = orden.indexOf(PRIMER_NT);
     const grupos = [["Antiguo Testamento", orden.slice(0, iNT)], ["Nuevo Testamento", orden.slice(iNT)]];
     grupos.forEach(([nombre, ids]) => {
@@ -778,24 +777,6 @@ $("btn-ref").addEventListener("click", () => {
   abrirPanel("panel-selector");
   pintarSelector();
 });
-
-// Tarjeta "Planes de estudio" arriba de la lista de libros (con el plan en curso, si hay)
-function accesoPlanes() {
-  const a = document.createElement("a");
-  a.className = "acceso-planes";
-  a.href = "planes.html";
-  a.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9l2 2 4-4M9 15h6"/></svg></span>
-    <span><b>Planes de estudio</b><small></small></span>
-    <svg class="flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`;
-  let sub = "Tus estudios por días";
-  try {
-    const indice = (JSON.parse(localStorage.getItem("miDiario.planes.indice")) || []).filter(p => p.publicado !== false);
-    if (indice.length === 1) { sub = "Continuar · " + indice[0].nombre; a.href = "planes.html#" + new URLSearchParams({ p: indice[0].id }); }
-    else if (indice.length > 1) sub = `${indice.length} planes`;
-  } catch (e) {}
-  a.querySelector("small").textContent = sub;
-  return a;
-}
 
 // ---------- Buscador (frases de 3 palabras o más) ----------
 let indice = null;
@@ -893,12 +874,12 @@ $("tam").addEventListener("input", (e) => {
 document.querySelectorAll(".modo").forEach(b => b.addEventListener("click", () => { ajustes.modo = b.dataset.modo; aplicarAjustes(ajustes); }));
 $("btn-ajustes").addEventListener("click", () => { $("velo").hidden = false; $("panel-ajustes").hidden = false; });
 
-// Si llegaste desde un plan de estudio, la flecha atrás vuelve al plan
+// Si llegaste desde un plan de estudio o un apunte, la flecha atrás te devuelve ahí
 (function () {
   const volver = document.querySelector('.rbar a[href="index.html"]');
   try {
     const ref = document.referrer ? new URL(document.referrer) : null;
-    if (volver && ref && ref.origin === location.origin && ref.pathname.endsWith("planes.html")) {
+    if (volver && ref && ref.origin === location.origin && /(planes|apuntes)\.html$/.test(ref.pathname)) {
       volver.addEventListener("click", (e) => { e.preventDefault(); history.back(); });
     }
   } catch (e) {}

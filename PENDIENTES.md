@@ -18,13 +18,14 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Deshacer/rehacer en el editor de apuntes; Planes de estudio movidos dentro de Apuntes; botón de la Biblia en todas las pantallas de Apuntes
 - [x] Apuntes, etapa 1: carpetas y series de colores, editor con negrita, cursiva, fucsia, títulos y listas; cada apunte es un Google Doc y lo que edites en Docs vuelve a la app (cuarto cuadro del inicio)
 - [x] Página principal: saludo según la hora, versículo del día, 4 cuadros y menú lateral
 - [x] Paleta Cotton Candy, fuentes Great Vibes y Quicksand
 - [x] Lector RV 1909: lectura en cascada, selector, buscador (3 palabras o más), tamaño de letra y modo claro/oscuro
 - [x] Destacados con 4 colores (nombres editables), comentarios con globito, tramos de versículos seguidos y Mis destacados
 - [x] Script de Google: clave por dispositivo y respaldo de destacados en la hoja
-- [x] Acceso a los Planes de estudio desde la Biblia (tarjeta arriba de la lista de libros)
+- [x] Acceso a los Planes de estudio (ahora dentro de Apuntes)
 - [x] Comentarios en frases del estudio; las frases destacadas se marcan en el Doc y los comentarios aparecen en su panel de comentarios (con la cita)
 - [x] Logo propio (pestaña del navegador, pantalla de inicio, ícono de la app y pantalla de entrada)
 - [x] Frases destacadas del estudio (Lilac Fizz) y pestaña «Estudios» en Mis destacados, por estudio y con el día anotado

@@ -133,7 +133,7 @@ $("btn-atras").addEventListener("click", () => {
   const r = ruta();
   if (r.dia) ir({ p: r.plan });
   else if (r.plan) ir({});
-  else location.href = "index.html";
+  else location.href = "apuntes.html";
 });
 
 function mostrarCarga(t) { $("estado").hidden = false; $("estado-texto").textContent = t; ["v-lista", "v-plan", "v-dia"].forEach(v => $(v).hidden = true); }
