@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Diario">
+  <title>Libros · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <link rel="stylesheet" href="libros.css">
+  <script src="tema.js"></script>
+</head>
+<body>
+  <header class="rbar">
+    <a href="index.html" class="ib" aria-label="Volver al inicio">
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>
+    </a>
+    <div class="barra-titulo">Libros</div>
+    <span id="estado-sync" class="estado-sync"></span>
+    <button id="btn-buscar" class="ib" aria-label="Buscar un libro">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    </button>
+  </header>
+
+  <main class="biblioteca">
+    <input id="buscar" class="buscar" type="search" placeholder="Buscar por título" hidden autocomplete="off">
+    <div id="estantes" class="estantes"></div>
+    <p id="aviso" class="aviso-lib" hidden></p>
+    <section id="sec-leyendo" hidden>
+      <p class="sec-tit">Leyendo</p>
+      <div id="lista-leyendo" class="lista-leyendo"></div>
+    </section>
+    <section id="sec-porleer" hidden>
+      <p class="sec-tit">Por leer</p>
+      <div id="grilla-porleer" class="grilla"></div>
+    </section>
+    <section id="sec-leidos" hidden>
+      <button id="tit-leidos" class="sec-tit sec-plegable" aria-expanded="true"></button>
+      <div id="grilla-leidos" class="grilla"></div>
+    </section>
+    <div id="vacio" class="vacio-lib" hidden>
+      <p><b>Todavía no hay libros.</b></p>
+      <p>Mueve tus PDF y EPUB a la carpeta <b>Mi Diario/Libros</b> de tu Drive. Cada subcarpeta que crees ahí será un estante.</p>
+      <a id="abrir-carpeta" target="_blank" rel="noopener" hidden>Abrir la carpeta en Drive ›</a>
+    </div>
+    <p id="espacio" class="espacio"></p>
+    <p class="pista-lib">Mantén presionado un libro para ver sus opciones.</p>
+  </main>
+
+  <!-- Hoja: opciones del libro -->
+  <div id="velo" class="velo" hidden></div>
+  <section id="hoja-libro" class="hoja hoja-libro" hidden aria-label="Opciones del libro">
+    <div class="hoja-asa"></div>
+    <div class="hl-cab">
+      <div id="hl-portada" class="hl-portada"></div>
+      <div>
+        <p id="hl-titulo" class="hl-titulo"></p>
+        <p id="hl-info" class="hl-info"></p>
+      </div>
+    </div>
+    <p class="hoja-titulo">Estado</p>
+    <div id="hl-estado" class="seg seg3">
+      <button data-e="leyendo">Leyendo</button><button data-e="porleer">Por leer</button><button data-e="leido">Leído</button>
+    </div>
+    <p class="hoja-titulo">Estante</p>
+    <select id="hl-estante" class="campo-lib"></select>
+    <p class="hoja-titulo">Portada</p>
+    <div class="hl-botones">
+      <button id="hl-subir">Subir imagen</button>
+      <button id="hl-primera">Usar la primera página</button>
+      <button id="hl-quitar-portada">Quitar portada</button>
+    </div>
+    <input id="hl-archivo" type="file" accept="image/*" hidden>
+    <p class="hoja-titulo">En este celular</p>
+    <button id="hl-descarga" class="hl-ancho"></button>
+    <div class="acciones">
+      <span></span><span></span>
+      <button id="hl-listo" class="principal">Listo</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="libros-comun.js"></script>
+  <script src="libros.js"></script>
+</body>
+</html>

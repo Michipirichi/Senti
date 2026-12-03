@@ -1,0 +1,77 @@
+/* ===== Libros — usa las variables de biblia.css ===== */
+[hidden] { display: none !important; }
+.barra-titulo { flex: 1; min-width: 0; text-align: center; font-weight: 700; font-size: 1.05rem; }
+.estado-sync { width: 10px; height: 10px; border-radius: 50%; flex: none; background: transparent; transition: background .3s; }
+.estado-sync.pendiente { background: #f2c46d; }
+.biblioteca { max-width: 900px; margin: 0 auto; padding: 0 14px calc(40px + env(safe-area-inset-bottom)); }
+.buscar {
+  width: 100%; border: 1.5px solid var(--r-s1); border-radius: 12px; background: var(--r-s2); color: var(--r-tx);
+  font: inherit; font-size: 1rem; padding: 9px 12px; outline: none; margin-bottom: 10px;
+}
+.estantes { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.estantes::-webkit-scrollbar { display: none; }
+.estantes button { flex: none; border: 0; border-radius: 999px; padding: 6px 14px; background: var(--r-s2); color: var(--r-tx); font-weight: 600; font-size: .85rem; }
+.estantes button.activo { background: var(--r-tx); color: var(--r-bg); }
+.sec-tit { font-size: .72rem; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--r-mu); margin: 18px 2px 8px; }
+.sec-plegable { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 0; font-family: inherit; }
+.sec-plegable::after { content: "▾"; font-size: .9rem; transition: transform .2s; }
+.sec-plegable[aria-expanded="false"]::after { transform: rotate(-90deg); }
+.aviso-lib { text-align: center; font-size: .85rem; color: var(--r-mu); margin: 10px 0 0; }
+
+/* Portadas */
+.portada {
+  position: relative; aspect-ratio: 2 / 3; border-radius: 5px; overflow: hidden; background: var(--r-s1);
+  box-shadow: 0 2px 6px rgba(63, 58, 77, .14);
+}
+.portada img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.portada.generada { display: flex; align-items: flex-end; padding: 6px 5px; }
+.portada.generada span {
+  font-family: Georgia, serif; font-size: .62rem; line-height: 1.15; color: #3f3a4d;
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.portada .bajando { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .6); }
+.portada .bajando i { display: block; height: 100%; width: 0; background: var(--r-acc); transition: width .2s; }
+.portada .velo-bajando { position: absolute; inset: 0; background: rgba(255, 255, 255, .35); }
+
+/* Leyendo */
+.lista-leyendo { display: grid; gap: 8px; }
+.leyendo {
+  display: flex; align-items: center; gap: 12px; width: 100%; border: 0; text-align: left; color: var(--r-tx);
+  background: var(--r-s2); border-radius: 14px; padding: 8px 12px; font: inherit;
+}
+.leyendo .portada { width: 34px; flex: none; }
+.leyendo .portada.generada span { display: none; }
+.leyendo .txt { flex: 1; min-width: 0; }
+.leyendo b { display: block; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leyendo small { display: block; color: var(--r-mu); font-size: .78rem; margin: 1px 0 5px; }
+.avance { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--k1, #f3a0ad) 25%, var(--r-s1)); overflow: hidden; }
+.avance i { display: block; height: 100%; background: #f3a0ad; border-radius: 3px; }
+.icono-desc { width: 18px; height: 18px; flex: none; }
+.icono-desc.si { color: #4e9a7b; }
+.icono-desc.no { color: var(--r-mu); opacity: .7; }
+
+/* Grilla: 5 por fila en el celular, más en la tablet */
+.grilla { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
+@media (min-width: 640px) { .grilla { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 12px; } }
+.libro { display: flex; flex-direction: column; gap: 4px; border: 0; background: transparent; padding: 0; text-align: left; color: var(--r-tx); font: inherit; min-width: 0; }
+.libro .nombre { font-size: .7rem; line-height: 1.2; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.libro .marca-nube { position: absolute; right: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: rgba(255, 255, 255, .85); color: #6b6478; display: grid; place-items: center; }
+.libro .marca-nube svg { width: 11px; height: 11px; }
+.libro.presionado .portada, .leyendo.presionado { transform: scale(.96); transition: transform .15s; }
+
+.vacio-lib { text-align: center; color: var(--r-mu); padding: 30px 16px; line-height: 1.5; }
+.vacio-lib a { color: var(--r-acc); font-weight: 700; }
+.espacio { text-align: center; font-size: .8rem; color: var(--r-mu); margin: 26px 0 2px; }
+.pista-lib { text-align: center; font-size: .75rem; color: var(--r-mu); opacity: .75; margin: 0; }
+
+/* Hoja de opciones */
+.hoja-libro { max-height: 88dvh; overflow-y: auto; }
+.hl-cab { display: flex; gap: 14px; align-items: center; margin-bottom: 4px; }
+.hl-portada { width: 58px; flex: none; }
+.hl-titulo { font-weight: 700; font-size: 1.05rem; margin: 0 0 4px; }
+.hl-info { font-size: .82rem; color: var(--r-mu); margin: 0; }
+.seg3 { grid-template-columns: repeat(3, 1fr); width: 100%; }
+.campo-lib { width: 100%; border: 1.5px solid var(--r-s1); border-radius: 12px; background: var(--r-bg); color: var(--r-tx); font: inherit; font-size: 1rem; padding: 9px 11px; }
+.hl-botones { display: flex; flex-wrap: wrap; gap: 6px; }
+.hl-botones button, .hl-ancho { border: 0; border-radius: 10px; background: var(--r-s1); color: var(--r-tx); font-weight: 600; font-size: .88rem; padding: 8px 12px; }
+.hl-ancho { width: 100%; text-align: left; }

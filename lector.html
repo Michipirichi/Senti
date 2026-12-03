@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Leyendo · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <link rel="stylesheet" href="lector.css">
+  <script src="tema.js"></script>
+</head>
+<body>
+  <header class="rbar lector-barra">
+    <a href="libros.html" class="ib" aria-label="Volver a la biblioteca">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <div id="titulo" class="lector-titulo"></div>
+    <button id="btn-indice" class="ib" aria-label="Índice del libro" hidden>
+      <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M12 18h8"/><path d="M4 6h1M4 12h1M7 18h1"/></svg>
+    </button>
+    <button id="btn-ajustes" class="ib" aria-label="Tamaño y página">
+      <svg viewBox="0 0 24 24"><path d="M4 19l5-14 5 14M5.8 14h6.4"/><path d="M15 19l3-8 3 8M15.9 16.6h4.2"/></svg>
+    </button>
+  </header>
+
+  <p id="cargando" class="cargando">Abriendo el libro…</p>
+  <div id="pdf" class="pdf" hidden></div>
+  <article id="epub" class="epub" hidden></article>
+
+  <footer id="pie" class="pie" hidden>
+    <span id="pie-txt"></span>
+    <div class="pie-avance"><i id="pie-barra"></i></div>
+  </footer>
+
+  <div id="velo" class="velo" hidden></div>
+  <section id="hoja-indice" class="hoja hoja-alta" hidden aria-label="Índice">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo">Índice</p>
+    <div id="lista-indice" class="lista-indice"></div>
+  </section>
+  <section id="hoja-ajustes" class="hoja" hidden aria-label="Ajustes de lectura">
+    <div class="hoja-asa"></div>
+    <div id="aj-pdf" hidden>
+      <p class="hoja-titulo">Zoom</p>
+      <div class="fila-botones">
+        <button id="zoom-menos" aria-label="Achicar">−</button>
+        <span id="zoom-txt">100%</span>
+        <button id="zoom-mas" aria-label="Agrandar">+</button>
+        <button id="zoom-ajustar" class="ancho">Ajustar al ancho</button>
+      </div>
+      <p class="hoja-titulo">Ir a la página</p>
+      <div class="fila-botones">
+        <input id="ir-pag" type="number" inputmode="numeric" min="1" class="campo-pag">
+        <button id="ir-btn" class="ancho">Ir</button>
+      </div>
+    </div>
+    <div id="aj-epub" hidden>
+      <p class="hoja-titulo">Tamaño de letra</p>
+      <div class="fila-botones">
+        <button id="letra-menos" aria-label="Letra más chica"><span style="font-size:.85rem">A</span></button>
+        <span id="letra-txt">100%</span>
+        <button id="letra-mas" aria-label="Letra más grande"><span style="font-size:1.25rem">A</span></button>
+      </div>
+    </div>
+    <div class="acciones"><span></span><span></span><button id="aj-listo" class="principal">Listo</button></div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="libros-comun.js"></script>
+  <script src="lector.js"></script>
+</body>
+</html>

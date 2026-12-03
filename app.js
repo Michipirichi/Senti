@@ -152,6 +152,7 @@ function irArea(area) {
   if (area === "planes") { location.href = "planes.html"; return; }
   if (area === "apuntes") { location.href = "apuntes.html"; return; }
   if (area === "calendario") { location.href = "calendario.html"; return; }
+  if (area === "libros") { location.href = "libros.html"; return; }
   abrirMenu(false);
   mostrarAviso(`${NOMBRES[area] || "Esta sección"}: próximamente`);
 }

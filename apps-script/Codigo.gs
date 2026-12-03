@@ -14,9 +14,11 @@
  *    en tu Doc y pone tus comentarios en el panel de comentarios del Doc.
  *  - Guarda tus apuntes como Google Docs en "Mi Diario/Apuntes", ordenados
  *    en carpetas, y trae a la app lo que edites directamente en Docs.
+ *  - Lee y escribe en Google Calendar (eventos, pruebas con nota, cumpleaños).
+ *  - Lista tus libros (PDF y EPUB) de "Mi Diario/Libros" y se los pasa a la app.
  */
 
-const VERSION_API = 13;
+const VERSION_API = 14;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -90,7 +92,12 @@ function doPost(e) {
       'calendario.eventos': (d) => eventosCalendario_(d),
       'calendario.guardar': (d) => guardarEvento_(d),
       'calendario.borrar': (d) => borrarEvento_(d),
-      'horario.sincronizar': (d) => sincronizarHorario_(d)
+      'horario.sincronizar': (d) => sincronizarHorario_(d),
+      'libros.sincronizar': (d) => sincronizarLibros_(d),
+      'libros.descargar': (d) => descargarLibro_(d),
+      'libros.portada': (d) => guardarPortada_(d),
+      'libros.leerPortada': (d) => leerPortada_(d),
+      'libros.mover': (d) => moverLibro_(d)
     };
     const accion = acciones[pedido.accion];
     if (!accion) return json_({ ok: false, error: 'Acción desconocida: ' + pedido.accion });
@@ -1124,6 +1131,128 @@ function sincronizarHorario_(d) {
 }
 
 /* =====================================================================
+ * 11) LIBROS
+ *    Los libros (PDF y EPUB) viven en "Mi Diario/Libros"; cada subcarpeta es
+ *    un estante. La pestaña "Libros" guarda el estado de cada uno (por leer,
+ *    leyendo, leído), dónde ibas y su portada (una imagen en
+ *    "Mi Diario/Portadas de libros").
+ *    La app descarga cada libro por partes y lo guarda en el celular.
+ * ===================================================================== */
+const COLUMNAS_LIBROS = ['Id', 'Título', 'Estado', 'Posición', 'Avance', 'Portada', 'Actualizado'];
+const PARTE_LIBRO = 6 * 1024 * 1024;   // 6 MB por pedido (en base64 son unos 8 MB)
+
+function subcarpeta_(prop, nombre) {
+  let c = obtenerPorId_(PROPS.getProperty(prop), id => DriveApp.getFolderById(id));
+  if (c && c.isTrashed()) c = null;
+  if (!c) {
+    const madre = DriveApp.getFolderById(PROPS.getProperty('CARPETA_ID'));
+    const ya = madre.getFoldersByName(nombre);
+    c = ya.hasNext() ? ya.next() : madre.createFolder(nombre);
+    PROPS.setProperty(prop, c.getId());
+  }
+  return c;
+}
+const carpetaLibros_ = () => subcarpeta_('LIBROS_ID', 'Libros');
+const carpetaPortadas_ = () => subcarpeta_('PORTADAS_ID', 'Portadas de libros');
+
+function tipoLibro_(f) {
+  const n = f.getName().toLowerCase(), m = f.getMimeType();
+  if (m === 'application/pdf' || /\.pdf$/.test(n)) return 'pdf';
+  if (m === 'application/epub+zip' || /\.epub$/.test(n)) return 'epub';
+  return '';
+}
+
+// Recorre la carpeta Libros: los archivos sueltos no tienen estante; los de una subcarpeta
+// (o más adentro) quedan en el estante con el nombre de esa subcarpeta.
+function listarArchivosLibros_() {
+  const raiz = carpetaLibros_();
+  const libros = [], estantes = [];
+  const agregar = (carpeta, estante) => {
+    const fs = carpeta.getFiles();
+    while (fs.hasNext()) {
+      const f = fs.next();
+      const tipo = tipoLibro_(f);
+      if (!tipo) continue;
+      libros.push({ id: f.getId(), n: f.getName().replace(/\.(pdf|epub)$/i, ''), tipo: tipo, tam: f.getSize(),
+        estante: estante, mod: f.getLastUpdated().getTime() });
+    }
+    const cs = carpeta.getFolders();
+    while (cs.hasNext()) {
+      const c = cs.next();
+      const est = estante || c.getName();
+      if (!estante) estantes.push(est);
+      agregar(c, est);
+    }
+  };
+  agregar(raiz, '');
+  estantes.sort((a, b) => a.localeCompare(b, 'es'));
+  return { libros: libros, estantes: estantes, carpeta: raiz.getUrl() };
+}
+
+function sincronizarLibros_(d) {
+  const libro = abrirLibro_();
+  const hoja = asegurarHoja_(libro, 'Libros', COLUMNAS_LIBROS, [200, 260, 90, 200, 70, 200, 130]);
+  const archivos = listarArchivosLibros_();
+  const titulos = {};
+  archivos.libros.forEach(l => titulos[l.id] = l.n);
+  const estados = mezclarTabla_(hoja, COLUMNAS_LIBROS, d.estados,
+    f => ({ estado: String(f[2] || 'porleer'), pos: String(f[3] || ''), av: Number(f[4]) || 0, portada: String(f[5] || ''), t: Number(f[6]) || 0 }),
+    (id, e) => [id, titulos[id] || '', e.estado || 'porleer', e.pos || '', e.av || 0, e.portada || '', e.t || 0],
+    x => ({ estado: ['porleer', 'leyendo', 'leido'].indexOf(x.estado) >= 0 ? x.estado : 'porleer', pos: String(x.pos || '').slice(0, 500),
+            av: Math.max(0, Math.min(1, Number(x.av) || 0)), portada: String(x.portada || ''), t: Number(x.t) || Date.now() }));
+  return { libros: archivos.libros, estantes: archivos.estantes, estados: estados, carpeta: archivos.carpeta };
+}
+
+function archivoLibro_(id) {
+  const f = obtenerPorId_(id, x => DriveApp.getFileById(x));
+  if (!f || f.isTrashed() || !tipoLibro_(f)) throw new Error('No encontré ese libro en Drive.');
+  return f;
+}
+
+// Devuelve una parte del archivo en base64 (así pasan libros de hasta ~50 MB)
+function descargarLibro_(d) {
+  const f = archivoLibro_(d.id);
+  const bytes = f.getBlob().getBytes();
+  const partes = Math.max(1, Math.ceil(bytes.length / PARTE_LIBRO));
+  const i = Math.max(0, Math.min(partes - 1, Number(d.parte) || 0));
+  const trozo = bytes.slice(i * PARTE_LIBRO, (i + 1) * PARTE_LIBRO);
+  return { partes: partes, total: bytes.length, parte: i, datos: Utilities.base64Encode(trozo) };
+}
+
+// Portada subida desde la app (ya achicada a JPEG). Si había otra, va a la papelera.
+function guardarPortada_(d) {
+  if (d.anterior) { const v = obtenerPorId_(d.anterior, x => DriveApp.getFileById(x)); if (v) v.setTrashed(true); }
+  if (d.quitar) return { portada: '' };
+  if (!d.imagen) throw new Error('Falta la imagen.');
+  const bytes = Utilities.base64Decode(d.imagen);
+  if (bytes.length > 2 * 1024 * 1024) throw new Error('La imagen es muy grande.');
+  const blob = Utilities.newBlob(bytes, d.mime || 'image/jpeg', 'Portada – ' + String(d.titulo || d.id).slice(0, 80) + '.jpg');
+  const f = carpetaPortadas_().createFile(blob);
+  return { portada: f.getId() };
+}
+
+function leerPortada_(d) {
+  const f = obtenerPorId_(d.portada, x => DriveApp.getFileById(x));
+  if (!f || f.isTrashed()) return { datos: '' };
+  const b = f.getBlob();
+  return { datos: Utilities.base64Encode(b.getBytes()), mime: b.getContentType() };
+}
+
+// Cambia un libro de estante (mueve el archivo a esa subcarpeta; '' = sin estante)
+function moverLibro_(d) {
+  const f = archivoLibro_(d.id);
+  const raiz = carpetaLibros_();
+  let destino = raiz;
+  const nombre = String(d.estante || '').trim();
+  if (nombre) {
+    const ya = raiz.getFoldersByName(nombre);
+    destino = ya.hasNext() ? ya.next() : raiz.createFolder(nombre.slice(0, 60));
+  }
+  f.moveTo(destino);
+  return { estante: nombre };
+}
+
+/* =====================================================================
  * 9) UTILIDADES
  * ===================================================================== */
 const LIBROS_ = ['GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA','1KI','2KI','1CH','2CH','EZR','NEH','EST','JOB','PSA','PRO','ECC','SNG','ISA','JER','LAM','EZK','DAN','HOS','JOL','AMO','OBA','JON','MIC','NAM','HAB','ZEP','HAG','ZEC','MAL','MAT','MRK','LUK','JHN','ACT','ROM','1CO','2CO','GAL','EPH','PHP','COL','1TH','2TH','1TI','2TI','TIT','PHM','HEB','JAS','1PE','2PE','1JN','2JN','3JN','JUD','REV'];
@@ -1157,6 +1286,7 @@ function prepararHojas_(libro) {
   asegurarHoja_(libro, 'Apuntes', COLUMNAS_APUNTES, [140, 240, 140, 60, 240, 200, 130, 130, 70, 120, 120]);
   asegurarHoja_(libro, 'Ramos', COLUMNAS_RAMOS, [140, 200, 180, 100, 60, 130, 70]);
   asegurarHoja_(libro, 'Horario', COLUMNAS_HORARIO, [140, 140, 50, 70, 70, 100, 130, 70]);
+  asegurarHoja_(libro, 'Libros', COLUMNAS_LIBROS, [200, 260, 90, 200, 70, 200, 130]);
   asegurarHoja_(libro, 'Frases', COLUMNAS_FRASES, [200, 120, 180, 50, 200, 420, 120, 70, 300, 140, 90, 140, 200, 200]);
   // borra la pestaña vacía que Google crea por defecto
   ['Hoja 1', 'Sheet1'].forEach(n => {
