@@ -188,7 +188,7 @@ async function sincronizar() {
     Object.entries(r.apuntes || {}).forEach(([id, a]) => {
       const loc = indice[id];
       if (!loc || (a.t || 0) > (loc.t || 0)) indice[id] = Object.assign({ res: loc ? loc.res : "" }, a);
-      else if (loc && a.doc) loc.doc = a.doc;
+      else if (loc && !loc.borrado) { loc.doc = a.doc || loc.doc; loc.tab = a.tab || ""; }
     });
     // contenidos nuevos (de otro dispositivo o editados en Docs)
     for (const [id, b] of Object.entries(r.contenidos || {})) {
@@ -205,8 +205,9 @@ async function sincronizar() {
       if (srv && (srv.t || 0) >= t && indice[id] && indice[id].t === t) { delete pendientes[id]; conocidos[id] = t; }
     });
     guardarTodo();
-    estado("ok");
-    avisado = false;
+    const errs = Object.values(r.errores || {});
+    if (errs.length) { estado("error"); if (!avisado) { aviso("Docs: " + errs[0]); avisado = true; } }
+    else { estado("ok"); avisado = false; }
     if (abierto && indice[abierto]) {
       $("ed-titulo").value = document.activeElement === $("ed-titulo") ? $("ed-titulo").value : indice[abierto].ti;
       actualizarHojaApunte();
@@ -429,7 +430,10 @@ $("btn-buscar").addEventListener("click", () => { if (!ruta().b) location.hash =
 let hojaC = null;
 function abrirHojaCarpeta(id, padre, tipo) {
   const c = id ? carpetas[id] : { n: "", c: 0, tipo: tipo || "carpeta", padre: padre || "" };
-  hojaC = { id, padre: id ? c.padre : padre || "", tipo: c.tipo, color: c.c };
+  // por defecto: las carpetas como un Doc con pestañas y las series como un Doc por capítulo
+  const modo = c.modo || (id ? "docs" : (c.tipo === "serie" ? "docs" : "pestanas"));
+  hojaC = { id, padre: id ? c.padre : padre || "", tipo: c.tipo, color: c.c, modo, modoElegido: !!id };
+  $("hc-menu").checked = !!c.menu;
   $("hc-titulo").textContent = id ? (c.tipo === "serie" ? "Editar serie" : "Editar carpeta") : (hojaC.tipo === "serie" ? "Nueva serie" : "Nueva carpeta");
   $("hc-nombre").value = c.n;
   // solo en la raíz se puede elegir carpeta o serie; dentro de una carpeta van series
@@ -451,12 +455,20 @@ function abrirHojaCarpeta(id, padre, tipo) {
   setTimeout(() => $("hc-nombre").focus(), 50);
 }
 function pintarTipo() {
+  if (!hojaC.modoElegido && !hojaC.id) hojaC.modo = hojaC.tipo === "serie" ? "docs" : "pestanas";
+  document.querySelectorAll("#hc-modo button").forEach(b => b.classList.toggle("activo", b.dataset.modo === hojaC.modo));
+  const hay = hojaC.id && apuntesDe(hojaC.id).length;
+  $("hc-modo-ayuda").textContent = (hojaC.modo === "pestanas"
+    ? "Un solo Doc con el nombre de la carpeta; cada apunte es una pestaña. Ideal para notas cortas."
+    : "Cada apunte es un Doc aparte, con su título arriba. Ideal para apuntes largos.")
+    + (hay ? " Si lo cambias, tus apuntes se reorganizan solos en Docs." : "");
   document.querySelectorAll("#hc-tipo button").forEach(b => b.classList.toggle("activo", b.dataset.tipo === hojaC.tipo));
   $("hc-tipo-ayuda").textContent = hojaC.tipo === "serie"
     ? "Una serie guarda los capítulos de un estudio en orden."
     : "Una carpeta puede tener apuntes y series dentro.";
 }
 document.querySelectorAll("#hc-tipo button").forEach(b => b.addEventListener("click", () => { hojaC.tipo = b.dataset.tipo; pintarTipo(); }));
+document.querySelectorAll("#hc-modo button").forEach(b => b.addEventListener("click", () => { hojaC.modo = b.dataset.modo; hojaC.modoElegido = true; pintarTipo(); }));
 function cerrarHojas() { ["velo", "hoja-carpeta", "hoja-apunte"].forEach(x => $(x).hidden = true); }
 $("velo").addEventListener("click", cerrarHojas);
 $("hc-cancelar").addEventListener("click", cerrarHojas);
@@ -465,7 +477,8 @@ $("hc-guardar").addEventListener("click", () => {
   if (!n) { $("hc-nombre").focus(); return; }
   const id = hojaC.id || nuevoId("c");
   const prev = carpetas[id] || {};
-  carpetas[id] = { n, c: hojaC.color || 0, tipo: hojaC.tipo, padre: hojaC.padre, o: prev.o || Date.now() % 1e9, t: ahoraT(prev) };
+  carpetas[id] = { n, c: hojaC.color || 0, tipo: hojaC.tipo, padre: hojaC.padre, o: prev.o || Date.now() % 1e9,
+    modo: hojaC.modo, menu: $("hc-menu").checked, t: ahoraT(prev) };
   guardarTodo();
   cerrarHojas();
   programarSync(800);
@@ -692,7 +705,7 @@ function actualizarHojaApunte() {
   sel.value = a.ca || "";
   const doc = $("ha-doc");
   doc.hidden = !a.doc;
-  if (a.doc) doc.href = `https://docs.google.com/document/d/${a.doc}/edit`;
+  if (a.doc) doc.href = `https://docs.google.com/document/d/${a.doc}/edit` + (a.tab ? `?tab=${encodeURIComponent(a.tab)}` : "");
 }
 $("btn-mas").addEventListener("click", () => { actualizarHojaApunte(); $("velo").hidden = false; $("hoja-apunte").hidden = false; });
 $("ha-cerrar").addEventListener("click", cerrarHojas);
@@ -728,5 +741,11 @@ $("btn-biblia").addEventListener("click", async (e) => {
 });
 
 // ---------- Inicio ----------
+// La primera vez, la carpeta «Prédicas» queda como acceso directo en el menú lateral
+if (!localStorage.getItem("miDiario.apuntes.menuIniciado")) {
+  const pred = Object.entries(carpetas).find(([, c]) => vivo(c) && normal(c.n) === "predicas");
+  if (pred && !Object.values(carpetas).some(c => c && c.menu)) { pred[1].menu = true; pred[1].t = ahoraT(pred[1]); guardarTodo(); programarSync(1000); }
+  if (pred || Object.values(carpetas).some(c => c && c.menu)) { try { localStorage.setItem("miDiario.apuntes.menuIniciado", "1"); } catch (e) {} }
+}
 render();
 if (Nube.activa()) sincronizar();

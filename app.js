@@ -77,6 +77,7 @@ function actualizarInicio() {
 
 // ---------- Barra lateral ----------
 function abrirMenu(abrir) {
+  if (abrir) pintarAccesosCarpetas();
   document.body.classList.toggle("menu-open", abrir);
   document.getElementById("sidebar").setAttribute("aria-hidden", String(!abrir));
   document.getElementById("menu-open").setAttribute("aria-expanded", String(abrir));
@@ -93,9 +94,31 @@ function mostrarAviso(texto) {
 }
 
 const NOMBRES = {
-  finanzas: "Finanzas", universidad: "Universidad", biblia: "Biblia",
-  notas: "Notas", calendario: "Calendario"
+  finanzas: "Finanzas", universidad: "Universidad", biblia: "Biblia", calendario: "Calendario"
 };
+
+// Accesos directos a carpetas de Apuntes marcadas con «Mostrar en el menú lateral»
+const COLORES_CARPETA = ["#f3a0ad", "#bed1e3", "#92a1c3", "#cca1c9", "#ffd3dd"];
+function pintarAccesosCarpetas() {
+  document.querySelectorAll(".nav-item.acceso").forEach(e => e.closest("li").remove());
+  let carpetas = {};
+  try { carpetas = JSON.parse(localStorage.getItem("miDiario.apuntes.carpetas")) || {}; } catch (e) {}
+  const normal = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const vivas = Object.entries(carpetas).filter(([, c]) => c && !c.borrado);
+  let marcadas = vivas.filter(([, c]) => c.menu);
+  // si todavía no se ha elegido ninguna, «Prédicas» aparece por defecto
+  if (!marcadas.length && !localStorage.getItem("miDiario.apuntes.menuIniciado")) marcadas = vivas.filter(([, c]) => normal(c.n) === "predicas");
+  const ref = document.getElementById("li-apuntes");
+  if (!ref) return;
+  marcadas.sort(([, a], [, b]) => a.n.localeCompare(b.n)).reverse().forEach(([id, c]) => {
+    const li = document.createElement("li");
+    li.innerHTML = '<a href="#" class="nav-item sub acceso"><span class="dot"></span><span></span></a>';
+    li.querySelector(".dot").style.background = COLORES_CARPETA[c.c] || COLORES_CARPETA[0];
+    li.querySelector("span:last-child").textContent = c.n;
+    li.querySelector("a").addEventListener("click", (e) => { e.preventDefault(); location.href = "apuntes.html#c=" + encodeURIComponent(id); });
+    ref.after(li);
+  });
+}
 
 function irArea(area) {
   if (area === "inicio") { abrirMenu(false); return; }

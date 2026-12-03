@@ -44,5 +44,5 @@ Todo pasa por un solo proyecto de Apps Script (`apps-script/Codigo.gs`), impleme
 - Lee Google Docs con estilos de título (Título 1 = mensaje, Título 2 = título, Título 3 = subtítulo) para armar planes.
 - Los planes se crean como borrador; aparecen en el celular solo al publicarlos (antes se muestra el orden completo para confirmarlo).
 - Guarda los planes como archivos en *Mi Diario/Planes* (privados en Drive; el contenido de los estudios no pasa por este repositorio) y el avance en la pestaña *Progreso*.
-- Guarda los apuntes como Google Docs en *Mi Diario/Apuntes* (con sus carpetas y series) y trae a la app lo que se edite en Docs (títulos, listas, negrita, cursiva y fucsia).
+- Guarda los apuntes en *Mi Diario/Apuntes*: cada carpeta elige un Doc con pestañas (una por apunte) o un Doc por apunte con su título arriba. Las pestañas usan el servicio avanzado **Google Docs API** del script y trae a la app lo que se edite en Docs (títulos, listas, negrita, cursiva y fucsia).
 - Respalda las frases destacadas de los estudios en la pestaña *Frases*, las destaca en el Doc de origen y publica sus comentarios en el panel de comentarios del Doc (con la frase citada).
