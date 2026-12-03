@@ -16,6 +16,16 @@ const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 
 let estanteSel = leerLS("miDiario.libros.estante", "");
 let leidosAbiertos = leerLS("miDiario.libros.leidosAbiertos", true);
+let enLista = leerLS("miDiario.libros.enLista", false);
+const ICONO_GRILLA = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>';
+const ICONO_LISTA = '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1"/></svg>';
+function pintarBotonVista() {
+  // el botón muestra la vista a la que se cambia
+  $("btn-vista").innerHTML = enLista ? ICONO_GRILLA : ICONO_LISTA;
+  $("btn-vista").setAttribute("aria-label", enLista ? "Ver como portadas" : "Ver en lista");
+}
+$("btn-vista").addEventListener("click", () => { enLista = !enLista; guardarLS("miDiario.libros.enLista", enLista); pintarBotonVista(); pintar(); });
+pintarBotonVista();
 let busqueda = "";
 const bajando = {};   // id → avance 0..1 mientras se descarga
 
@@ -76,28 +86,13 @@ function pintar() {
   $("sec-leyendo").hidden = !leyendo.length;
   const ll = $("lista-leyendo");
   ll.innerHTML = "";
-  leyendo.forEach(l => {
-    const e = Libros.estado(l.id);
-    const b = document.createElement("button");
-    b.className = "leyendo";
-    b.appendChild(nodoPortada(l));
-    const t = document.createElement("div");
-    t.className = "txt";
-    t.innerHTML = '<b></b><small></small><div class="avance"><i></i></div>';
-    t.querySelector("b").textContent = l.n;
-    t.querySelector("small").textContent = textoAvance(l, e);
-    t.querySelector(".avance i").style.width = Math.round((e.av || 0) * 100) + "%";
-    b.appendChild(t);
-    b.insertAdjacentHTML("beforeend", Libros.estaDescargado(l.id)
-      ? `<span class="icono-desc si" aria-label="En el celular">${ICONO_LISTO}</span>`
-      : `<span class="icono-desc no" aria-label="Solo en la nube">${ICONO_NUBE}</span>`);
-    conToques(b, l);
-    ll.appendChild(b);
-  });
+  leyendo.forEach(l => ll.appendChild(fila(l, true)));
 
   const grilla = (cont, lista) => {
     cont.innerHTML = "";
+    cont.classList.toggle("en-lista", enLista);
     lista.forEach(l => {
+      if (enLista) { cont.appendChild(fila(l, false)); return; }
       const b = document.createElement("button");
       b.className = "libro";
       const p = nodoPortada(l);
@@ -118,7 +113,34 @@ function pintar() {
   $("tit-leidos").setAttribute("aria-expanded", String(leidosAbiertos));
   $("grilla-leidos").hidden = !leidosAbiertos;
   grilla($("grilla-leidos"), leidos);
+  pintarResto(d, libros, q);
+}
 
+// Fila de lista: portada chica, título y avance (o estante y formato)
+function fila(l, conAvance) {
+    const e = Libros.estado(l.id);
+    const b = document.createElement("button");
+    b.className = "leyendo";
+    b.appendChild(nodoPortada(l));
+    const t = document.createElement("div");
+    t.className = "txt";
+    t.innerHTML = conAvance ? '<b></b><small></small><div class="avance"><i></i></div>' : '<b></b><span class="info-lista"></span>';
+    t.querySelector("b").textContent = l.n;
+    if (conAvance) {
+      t.querySelector("small").textContent = textoAvance(l, e);
+      t.querySelector(".avance i").style.width = Math.round((e.av || 0) * 100) + "%";
+    } else {
+      t.querySelector(".info-lista").textContent = [l.estante, l.tipo.toUpperCase(), Libros.formatoMB(l.tam)].filter(Boolean).join(" · ");
+    }
+    b.appendChild(t);
+    b.insertAdjacentHTML("beforeend", Libros.estaDescargado(l.id)
+      ? `<span class="icono-desc si" aria-label="En el celular">${ICONO_LISTO}</span>`
+      : `<span class="icono-desc no" aria-label="Solo en la nube">${ICONO_NUBE}</span>`);
+    conToques(b, l);
+    return b;
+}
+
+function pintarResto(d, libros, q) {
   const nada = !d.libros.length;
   $("vacio").hidden = !nada;
   $("abrir-carpeta").hidden = !d.carpeta;

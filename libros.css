@@ -24,9 +24,9 @@
   box-shadow: 0 2px 6px rgba(63, 58, 77, .14);
 }
 .portada img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.portada.generada { display: flex; align-items: flex-end; padding: 6px 5px; }
+.portada.generada { display: flex; align-items: flex-end; padding: 8px 8px; }
 .portada.generada span {
-  font-family: Georgia, serif; font-size: .62rem; line-height: 1.15; color: #3f3a4d;
+  font-family: Georgia, serif; font-size: .8rem; line-height: 1.15; color: #3f3a4d;
   display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
 }
 .portada .bajando { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .6); }
@@ -51,12 +51,14 @@
 .icono-desc.no { color: var(--r-mu); opacity: .7; }
 
 /* Grilla: 5 por fila en el celular, más en la tablet */
-.grilla { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
-@media (min-width: 640px) { .grilla { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 12px; } }
+.grilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 14px; }
+@media (min-width: 640px) { .grilla { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px 16px; } }
+.grilla.en-lista { grid-template-columns: 1fr; gap: 8px; }
 .libro { display: flex; flex-direction: column; gap: 4px; border: 0; background: transparent; padding: 0; text-align: left; color: var(--r-tx); font: inherit; min-width: 0; }
-.libro .nombre { font-size: .7rem; line-height: 1.2; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.libro .marca-nube { position: absolute; right: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: rgba(255, 255, 255, .85); color: #6b6478; display: grid; place-items: center; }
-.libro .marca-nube svg { width: 11px; height: 11px; }
+.libro .nombre { font-size: .82rem; line-height: 1.2; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.libro .marca-nube { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 50%; background: rgba(255, 255, 255, .85); color: #6b6478; display: grid; place-items: center; }
+.libro .marca-nube svg { width: 13px; height: 13px; }
+.leyendo .info-lista { display: block; color: var(--r-mu); font-size: .78rem; margin-top: 1px; }
 .libro.presionado .portada, .leyendo.presionado { transform: scale(.96); transition: transform .15s; }
 
 .vacio-lib { text-align: center; color: var(--r-mu); padding: 30px 16px; line-height: 1.5; }
