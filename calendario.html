@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Diario">
+  <title>Calendario · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="icons/favicon-64.png" sizes="64x64" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <link rel="stylesheet" href="calendario.css">
+  <script src="tema.js"></script>
+</head>
+<body>
+  <header class="rbar">
+    <a href="index.html" class="ib" aria-label="Volver al inicio">
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>
+    </a>
+    <button id="btn-ant" class="ib chico" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button id="titulo" class="cal-titulo"></button>
+    <button id="btn-sig" class="ib chico" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button id="btn-ajustes" class="ib" aria-label="Calendarios, ramos y semestre">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <div class="contenedor-cal">
+    <div class="seg" role="tablist">
+      <button data-v="mes" class="activo">Mes</button>
+      <button data-v="sem">Semana</button>
+      <button data-v="hor">Horario</button>
+    </div>
+    <button id="aviso-notas" class="aviso-notas" hidden></button>
+    <p id="estado-cal" class="estado-cal" hidden></p>
+
+    <section id="v-mes" class="vista-cal">
+      <div class="mes-cab"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+      <div id="mes-grilla" class="mes-grilla"></div>
+      <p id="dia-titulo" class="dia-titulo"></p>
+      <div id="dia-eventos"></div>
+    </section>
+
+    <section id="v-sem" class="vista-cal" hidden>
+      <label class="interruptor"><input type="checkbox" id="ver-horario"> <span>Mostrar mi horario</span></label>
+      <div id="sem-cab" class="sem-cab"></div>
+      <div id="sem-todo" class="sem-todo"></div>
+      <div id="sem-grilla" class="sem-grilla"></div>
+    </section>
+
+    <section id="v-hor" class="vista-cal" hidden>
+      <button id="semestre-linea" class="semestre-linea"></button>
+      <div id="hor-cab" class="sem-cab"></div>
+      <div id="hor-grilla" class="sem-grilla"></div>
+      <p id="hor-vacio" class="vacio" hidden>Todavía no tienes horario. Toca + para agregar tu primera clase.</p>
+    </section>
+  </div>
+
+  <button id="btn-nuevo" class="btn-nuevo" aria-label="Nuevo">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <!-- Hoja: evento -->
+  <div id="velo" class="velo" hidden></div>
+  <section id="hoja-evento" class="hoja hoja-alta" hidden aria-label="Evento">
+    <div class="hoja-asa"></div>
+    <p id="he-titulo-hoja" class="hoja-titulo">Nuevo evento</p>
+    <p id="he-repite" class="pista" hidden>Este evento se repite: para cambiarlo o borrarlo, usa Google Calendar.</p>
+    <input id="he-ti" class="campo" type="text" maxlength="200" placeholder="Título">
+    <div id="he-tipo" class="segmento">
+      <button data-t="">Evento</button><button data-t="prueba">Prueba</button><button data-t="entrega">Entrega</button>
+    </div>
+    <label id="he-fila-ramo" class="etq" hidden>Ramo
+      <select id="he-ramo" class="campo"></select>
+    </label>
+    <label class="interruptor"><input type="checkbox" id="he-todo"> <span>Todo el día</span></label>
+    <div class="fila-3">
+      <label class="etq">Fecha<input id="he-fecha" class="campo" type="date"></label>
+      <label class="etq he-hora">Desde<input id="he-ini" class="campo" type="time"></label>
+      <label class="etq he-hora">Hasta<input id="he-fin" class="campo" type="time"></label>
+      <label class="etq he-dia" hidden>Hasta el<input id="he-fecha-fin" class="campo" type="date"></label>
+    </div>
+    <label class="etq">Calendario<select id="he-cal" class="campo"></select></label>
+    <input id="he-lugar" class="campo" type="text" placeholder="Lugar (opcional)">
+    <label id="he-fila-nota" class="etq" hidden>Nota
+      <input id="he-nota" class="campo campo-nota" type="text" inputmode="decimal" placeholder="Ej.: 6,2">
+    </label>
+    <p id="he-error" class="error-hoja" hidden></p>
+    <div class="acciones">
+      <button id="he-borrar" class="peligro">Eliminar</button>
+      <button id="he-cancelar">Cancelar</button>
+      <button id="he-guardar" class="principal">Guardar</button>
+    </div>
+  </section>
+
+  <!-- Hoja: clase del horario -->
+  <section id="hoja-bloque" class="hoja" hidden aria-label="Clase del horario">
+    <div class="hoja-asa"></div>
+    <p id="hb-titulo" class="hoja-titulo">Nueva clase</p>
+    <label class="etq">Ramo<select id="hb-ramo" class="campo"></select></label>
+    <div class="fila-3">
+      <label class="etq">Día<select id="hb-dia" class="campo">
+        <option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option>
+        <option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option>
+      </select></label>
+      <label class="etq">Desde<input id="hb-ini" class="campo" type="time" value="08:30"></label>
+      <label class="etq">Hasta<input id="hb-fin" class="campo" type="time" value="10:00"></label>
+    </div>
+    <input id="hb-sala" class="campo" type="text" maxlength="40" placeholder="Sala (si es distinta a la del ramo)">
+    <div class="acciones">
+      <button id="hb-borrar" class="peligro">Eliminar</button>
+      <button id="hb-cancelar">Cancelar</button>
+      <button id="hb-guardar" class="principal">Guardar</button>
+    </div>
+  </section>
+
+  <!-- Hoja: ramo -->
+  <section id="hoja-ramo" class="hoja" hidden aria-label="Ramo">
+    <div class="hoja-asa"></div>
+    <p id="hr-titulo" class="hoja-titulo">Nuevo ramo</p>
+    <input id="hr-n" class="campo" type="text" maxlength="80" placeholder="Nombre del ramo">
+    <input id="hr-prof" class="campo" type="text" maxlength="80" placeholder="Profesor/a">
+    <input id="hr-sala" class="campo" type="text" maxlength="40" placeholder="Sala">
+    <div id="hr-colores" class="colores-6"></div>
+    <div class="acciones">
+      <button id="hr-borrar" class="peligro">Eliminar</button>
+      <button id="hr-cancelar">Cancelar</button>
+      <button id="hr-guardar" class="principal">Guardar</button>
+    </div>
+  </section>
+
+  <!-- Hoja: ajustes -->
+  <section id="hoja-ajustes" class="hoja hoja-alta" hidden aria-label="Ajustes del calendario">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo">Calendarios que se muestran</p>
+    <div id="aj-cals" class="aj-lista"></div>
+    <p class="hoja-titulo">Semestre</p>
+    <div class="fila-2">
+      <label class="etq">Inicio<input id="aj-ini" class="campo" type="date"></label>
+      <label class="etq">Término<input id="aj-fin" class="campo" type="date"></label>
+    </div>
+    <p class="hoja-titulo">Ramos</p>
+    <div id="aj-ramos" class="aj-lista"></div>
+    <button id="aj-nuevo-ramo" class="btn-linea">+ Agregar ramo</button>
+    <div class="acciones">
+      <span></span><span></span>
+      <button id="aj-listo" class="principal">Listo</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="calendario.js"></script>
+</body>
+</html>

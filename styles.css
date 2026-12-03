@@ -5,7 +5,8 @@
   --denim: #92a1c3;         /* Finanzas */
   --polar: #bed1e3;         /* Universidad */
   --mauvelous: #f3a0ad;     /* Biblia / acentos */
-  --lilac: #cca1c9;         /* 4.º cuadro */
+  --lilac: #cca1c9;         /* Apuntes */
+  --menta: #bfdccf;         /* Calendario (sexto color) */
   --texto: #3f3a4d;
   --texto-suave: #6b6478;
   --f-saludo: "Great Vibes", "Snell Roundhand", cursive;
@@ -144,8 +145,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   flex: 1 1 50%;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 14px;
+  grid-template-rows: 1fr 1fr 1fr;
+  gap: 10px;
   min-height: 0;
 }
 .tile {
@@ -156,9 +157,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 18px;
+  padding: 12px 14px;
   font: inherit;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 600;
   color: var(--texto);
   text-align: left;
@@ -166,11 +167,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
   transition: transform .12s ease;
 }
 .tile:active { transform: scale(.97); }
-.tile svg { width: 34px; height: 34px; }
+.tile svg { width: 28px; height: 28px; }
 .t-finanzas   { background: var(--denim); }
 .t-universidad{ background: var(--polar); }
 .t-biblia     { background: var(--mauvelous); }
-.t-vacio      { background: var(--lilac); }
+.t-apuntes    { background: var(--lilac); }
+.t-libros     { background: var(--cotton); }
+.t-calendario { background: var(--menta); }
 
 /* ===== Barra lateral ===== */
 .scrim {
@@ -244,5 +247,5 @@ body.menu-open .scrim { opacity: 1; pointer-events: auto; }
 /* Pantallas muy bajas (celular horizontal): permitir scroll */
 @media (max-height: 560px) {
   .app { height: auto; min-height: 100dvh; }
-  .tiles { min-height: 300px; }
+  .tiles { min-height: 380px; }
 }

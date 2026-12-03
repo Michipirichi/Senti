@@ -65,6 +65,8 @@
           <span class="dot" style="background:#f3a0ad"></span>Biblia</a></li>
       </ul>
       <ul class="nav-list">
+        <li><a href="#" class="nav-item" data-area="calendario">
+          <span class="dot" style="background:#bfdccf"></span>Calendario</a></li>
         <li id="li-apuntes"><a href="#" class="nav-item" data-area="apuntes">
           <span class="dot" style="background:#cca1c9"></span>Apuntes</a></li>
         <li><a href="#" class="nav-item sub" data-area="planes">
@@ -72,7 +74,7 @@
       </ul>
       <p class="nav-section">Próximamente</p>
       <ul class="nav-list muted">
-        <li><a href="#" class="nav-item" data-area="calendario"><span class="dot"></span>Calendario</a></li>
+        <li><a href="#" class="nav-item" data-area="libros"><span class="dot"></span>Libros</a></li>
       </ul>
       <button id="logout" class="logout">Cerrar sesión en este dispositivo</button>
     </nav>
@@ -110,9 +112,17 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M11 7v7M8.5 9.5h5"/></svg>
         <span>Biblia</span>
       </button>
-      <button class="tile t-vacio" data-area="apuntes">
+      <button class="tile t-apuntes" data-area="apuntes">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7M9 16h5"/></svg>
         <span>Apuntes</span>
+      </button>
+      <button class="tile t-libros" data-area="libros">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4h4v16h-4zM9.5 4h4v16h-4z"/><path d="M15.2 5l3.8-1 3.5 15.4-3.8 1z"/><path d="M5.5 8v1M11.5 8v1"/></svg>
+        <span>Libros</span>
+      </button>
+      <button class="tile t-calendario" data-area="calendario">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="1"/><circle cx="12" cy="14.5" r="1"/></svg>
+        <span>Calendario</span>
       </button>
     </main>
 

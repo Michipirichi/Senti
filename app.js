@@ -94,7 +94,7 @@ function mostrarAviso(texto) {
 }
 
 const NOMBRES = {
-  finanzas: "Finanzas", universidad: "Universidad", biblia: "Biblia", calendario: "Calendario"
+  finanzas: "Finanzas", universidad: "Universidad", biblia: "Biblia", libros: "Libros"
 };
 
 // Accesos directos a carpetas de Apuntes marcadas con «Mostrar en el menú lateral»
@@ -125,6 +125,7 @@ function irArea(area) {
   if (area === "biblia") { location.href = "biblia.html"; return; }
   if (area === "planes") { location.href = "planes.html"; return; }
   if (area === "apuntes") { location.href = "apuntes.html"; return; }
+  if (area === "calendario") { location.href = "calendario.html"; return; }
   abrirMenu(false);
   mostrarAviso(`${NOMBRES[area] || "Esta sección"}: próximamente`);
 }

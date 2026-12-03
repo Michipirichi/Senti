@@ -3,11 +3,10 @@
 ## Próximos
 - [ ] Libros de Drive: ver y abrir los libros en PDF de una carpeta de Drive
 - [ ] Finanzas (con Google Sheets)
-- [ ] Universidad
-- [ ] Calendario (con Google Calendar)
-- [ ] Notas
+- [ ] Universidad: usar los ramos y el horario del calendario; promedios con las notas de las pruebas
 
 ## Por confirmar con uso real
+- [ ] Probar el calendario con mi cuenta real (calendarios compartidos, eventos que se repiten)
 - [ ] Probar un video público real de Facebook (el reproductor se probó con un simulador)
 
 ## Ideas flotantes
@@ -18,6 +17,8 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Calendario: Mes con puntitos, Semana con barras, crear y editar eventos en Google Calendar, pruebas y entregas por ramo, nota después de la prueba; Horario con ramos (profesor, sala, color) y semestre
+- [x] Inicio con 6 cuadros (Libros y Calendario) y sexto color de la paleta: menta suave
 - [x] Apuntes, etapa 4: «Importar notas…» (.docx, .doc, .txt o link de un Google Doc) en cualquier carpeta; el texto de color pasa a fucsia
 - [x] Apuntes, etapa 3: citas colapsables (escribir la referencia → RV 1909, o seleccionar tu texto pegado, p. ej. NTV, y colapsarlo); en Docs quedan con la referencia enlazada a BibleGateway
 - [x] Videos de Facebook (públicos) con ⏱ y salto, y de Drive con ⏱ escrito a mano (sin salto)

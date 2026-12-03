@@ -1,10 +1,11 @@
 # Mi Diario
 
-App web personal, pensada para el celular, para organizar distintas áreas de mi vida: finanzas, universidad, estudio de la Biblia y, más adelante, notas y calendario.
+App web personal, pensada para el celular, para organizar distintas áreas de mi vida: finanzas, universidad, estudio de la Biblia, apuntes y calendario.
 
 ## Estado actual
 - Página principal con saludo según la hora (Buenos días / tardes / noches) y versículo del día (Reina-Valera 1909).
-- Cuatro accesos directos en la mitad inferior: Finanzas, Universidad, Biblia y un cuarto cuadro reservado.
+- Seis accesos directos (2 × 3): Finanzas, Universidad, Biblia, Apuntes, Libros y Calendario.
+- **Calendario:** vista Mes (puntitos por evento) y Semana (barras por hora, con el horario de clases encima si se quiere); crear, editar y borrar eventos de Google Calendar; marcar un evento como Prueba o Entrega de un ramo y, cuando la prueba ya pasó, agregar la nota. Pestaña Horario con los ramos (profesor, sala y color) y las fechas del semestre. Los eventos que se repiten solo se ven (se cambian en Google Calendar).
 - Barra lateral colapsable con los accesos.
 - Inicio de sesión una sola vez por dispositivo (nombre + PIN guardados en el navegador).
 - **Biblia:** lector de la Reina-Valera 1909 con lectura en cascada, selector libro → capítulo → versículo, buscador de frases (3 palabras o más), tamaño de letra y modo claro/oscuro. El texto se descarga una vez (unos 2 MB) desde el repositorio open-bibles y queda guardado en el dispositivo.
@@ -26,6 +27,7 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 | `editor.html` / `editor.css` / `editor.js` | Editor de planes (escritorio) |
 | `planes-comun.js` | División del Doc en mensajes y días |
 | `apuntes.html` / `apuntes.css` / `apuntes.js` | Apuntes: carpetas, series y editor |
+| `calendario.html` / `calendario.css` / `calendario.js` | Calendario, horario, ramos y notas de pruebas |
 | `tema.js` | Modo claro, oscuro o según el sistema |
 | `frases.js` | Frases destacadas de los estudios |
 | `PENDIENTES.md` | Lista de pendientes e ideas |
@@ -33,7 +35,7 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 | `manifest.json` + `icons/` | Para instalarla en la pantalla de inicio del celular |
 
 ## Paleta
-`#fff0f3` fondo · `#ffd3dd` versículo · `#92a1c3` Finanzas · `#bed1e3` Universidad · `#f3a0ad` Biblia · `#cca1c9` 4.º cuadro
+`#fff0f3` fondo · `#ffd3dd` versículo · `#92a1c3` Finanzas · `#bed1e3` Universidad · `#f3a0ad` Biblia · `#cca1c9` Apuntes · `#bfdccf` Calendario (menta suave)
 
 Fuentes: Great Vibes (saludo), Quicksand (texto) y Georgia (texto bíblico).
 
@@ -46,4 +48,5 @@ Todo pasa por un solo proyecto de Apps Script (`apps-script/Codigo.gs`), impleme
 - Los planes se crean como borrador; aparecen en el celular solo al publicarlos (antes se muestra el orden completo para confirmarlo).
 - Guarda los planes como archivos en *Mi Diario/Planes* (privados en Drive; el contenido de los estudios no pasa por este repositorio) y el avance en la pestaña *Progreso*.
 - Guarda los apuntes en *Mi Diario/Apuntes*: cada carpeta elige un Doc con pestañas (una por apunte) o un Doc por apunte con su título arriba. Las pestañas usan el servicio avanzado **Google Docs API** del script y trae a la app lo que se edite en Docs (títulos, listas, negrita, cursiva y fucsia).
+- Lee y escribe en Google Calendar. Las pruebas y entregas guardan etiquetas privadas en el evento (tipo, ramo y nota). Los ramos y el horario van en las pestañas *Ramos* y *Horario*, y las fechas del semestre en *Ajustes*.
 - Respalda las frases destacadas de los estudios en la pestaña *Frases*, las destaca en el Doc de origen y publica sus comentarios en el panel de comentarios del Doc (con la frase citada).

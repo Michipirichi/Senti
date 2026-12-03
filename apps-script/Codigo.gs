@@ -16,7 +16,7 @@
  *    en carpetas, y trae a la app lo que edites directamente en Docs.
  */
 
-const VERSION_API = 10;
+const VERSION_API = 11;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -84,7 +84,12 @@ function doPost(e) {
       'progreso.sincronizar': (d) => sincronizarProgreso_(d),
       'frases.sincronizar': (d) => sincronizarFrases_(d),
       'apuntes.sincronizar': (d) => sincronizarApuntes_(d),
-      'apuntes.importar': (d) => importarApunte_(d)
+      'apuntes.importar': (d) => importarApunte_(d),
+      'calendario.calendarios': () => listarCalendarios_(),
+      'calendario.eventos': (d) => eventosCalendario_(d),
+      'calendario.guardar': (d) => guardarEvento_(d),
+      'calendario.borrar': (d) => borrarEvento_(d),
+      'horario.sincronizar': (d) => sincronizarHorario_(d)
     };
     const accion = acciones[pedido.accion];
     if (!accion) return json_({ ok: false, error: 'Acción desconocida: ' + pedido.accion });
@@ -465,6 +470,7 @@ function comentarioDrive_(metodo, docId, comId, cuerpo) {
  *    Los apuntes sin carpeta van como Docs separados.
  *    Formatos que se conservan: títulos, listas, negrita, cursiva y fucsia.
  *    Las marcas de minuto del video quedan como enlaces a YouTube en ese segundo.
+ *  (Calendario: ver sección 10. Ramos, horario y semestre: pestañas Ramos y Horario.)
  *    Las citas quedan como «Referencia (Versión): “texto”», con la referencia enlazada a BibleGateway.
  *    Las pestañas usan el servicio avanzado "Google Docs API" (hay que activarlo una vez).
  * ===================================================================== */
@@ -934,6 +940,127 @@ function leerBloques_(cuerpo, cualquierColor) {
 }
 
 /* =====================================================================
+ * 10) CALENDARIO, RAMOS Y HORARIO
+ *    Los eventos viven en Google Calendar. Si un evento es una prueba o una
+ *    entrega, se le guardan etiquetas privadas: miDiario.tipo, miDiario.ramo
+ *    y miDiario.nota (la nota se agrega después de la prueba).
+ *    Los ramos y el horario fijo viven en las pestañas "Ramos" y "Horario";
+ *    las fechas del semestre, en "Ajustes".
+ * ===================================================================== */
+const COLUMNAS_RAMOS = ['Id', 'Nombre', 'Profesor', 'Sala', 'Color', 'Actualizado', 'Borrado'];
+const COLUMNAS_HORARIO = ['Id', 'Ramo', 'Día', 'Inicio', 'Fin', 'Sala', 'Actualizado', 'Borrado'];
+const ETIQUETAS_ = ['tipo', 'ramo', 'nota'];
+
+function listarCalendarios_() {
+  const principal = CalendarApp.getDefaultCalendar().getId();
+  return CalendarApp.getAllCalendars().map(c => ({
+    id: c.getId(), n: c.getName(), propio: c.isOwnedByMe(), principal: c.getId() === principal
+  }));
+}
+
+function eventoAObjeto_(ev, cal) {
+  const todo = ev.isAllDayEvent();
+  const o = {
+    id: ev.getId(), cal: cal, ti: ev.getTitle(), todo: todo,
+    ini: (todo ? ev.getAllDayStartDate() : ev.getStartTime()).getTime(),
+    fin: (todo ? ev.getAllDayEndDate() : ev.getEndTime()).getTime(),   // en eventos de todo el día, el fin es el día siguiente
+    lugar: ev.getLocation() || '', desc: ev.getDescription() || '', rec: ev.isRecurringEvent()
+  };
+  ETIQUETAS_.forEach(k => { const v = ev.getTag('miDiario.' + k); if (v) o[k] = v; });
+  return o;
+}
+
+function eventosCalendario_(d) {
+  const desde = new Date(Number(d.desde)), hasta = new Date(Number(d.hasta));
+  const ids = (d.calendarios && d.calendarios.length) ? d.calendarios : CalendarApp.getAllCalendars().map(c => c.getId());
+  const eventos = [];
+  ids.forEach(id => {
+    const cal = CalendarApp.getCalendarById(id);
+    if (!cal) return;
+    cal.getEvents(desde, hasta).forEach(ev => eventos.push(eventoAObjeto_(ev, id)));
+  });
+  return { eventos: eventos };
+}
+
+function guardarEvento_(d) {
+  const cal = CalendarApp.getCalendarById(d.cal);
+  if (!cal) throw new Error('No encontré ese calendario.');
+  let ev = null;
+  if (d.id) {
+    const calAntes = CalendarApp.getCalendarById(d.calAnterior || d.cal);
+    ev = calAntes ? calAntes.getEventById(d.id) : null;
+    if (!ev) throw new Error('Ese evento ya no existe en Google Calendar.');
+    if (ev.isRecurringEvent()) throw new Error('Este evento se repite: edítalo en Google Calendar.');
+    if (d.calAnterior && d.calAnterior !== d.cal) { ev.deleteEvent(); ev = null; }   // cambio de calendario
+  }
+  const ini = new Date(Number(d.ini)), fin = new Date(Number(d.fin));
+  if (!(fin > ini)) throw new Error('La hora de término debe ser después del inicio.');
+  const opciones = { location: d.lugar || '', description: d.desc || '' };
+  const titulo = String(d.ti || 'Sin título').slice(0, 200);
+  if (!ev) {
+    ev = d.todo ? cal.createAllDayEvent(titulo, ini, fin, opciones) : cal.createEvent(titulo, ini, fin, opciones);
+  } else {
+    ev.setTitle(titulo);
+    ev.setLocation(opciones.location);
+    ev.setDescription(opciones.description);
+    if (d.todo) ev.setAllDayDates(ini, fin); else ev.setTime(ini, fin);
+  }
+  ETIQUETAS_.forEach(k => {
+    if (d[k] != null && d[k] !== '') ev.setTag('miDiario.' + k, String(d[k]));
+    else { try { ev.deleteTag('miDiario.' + k); } catch (e) {} }
+  });
+  return { evento: eventoAObjeto_(ev, d.cal) };
+}
+
+function borrarEvento_(d) {
+  const cal = CalendarApp.getCalendarById(d.cal);
+  const ev = cal ? cal.getEventById(d.id) : null;
+  if (!ev) return { borrado: false };
+  if (ev.isRecurringEvent()) throw new Error('Este evento se repite: bórralo en Google Calendar.');
+  ev.deleteEvent();
+  return { borrado: true };
+}
+
+/** Mezcla una tabla con lo que manda el celular (gana lo más reciente) y la reescribe. */
+function mezclarTabla_(hoja, columnas, entrantes, deFila, aFila, limpiar) {
+  actualizarEncabezado_(hoja, columnas);
+  const actual = {};
+  leerTabla_(hoja, columnas.length).forEach(f => { if (f[0]) actual[f[0]] = deFila(f); });
+  Object.keys(entrantes || {}).forEach(id => {
+    const x = entrantes[id];
+    if (actual[id] && (x.t || 0) <= (actual[id].t || 0)) return;
+    actual[id] = x.borrado ? { borrado: true, t: Number(x.t) || Date.now() } : limpiar(x);
+  });
+  const limite = Date.now() - 90 * 24 * 3600 * 1000;
+  Object.keys(actual).forEach(id => { if (actual[id].borrado && actual[id].t < limite) delete actual[id]; });
+  escribirTabla_(hoja, columnas.length, Object.keys(actual).map(id => aFila(id, actual[id])));
+  return actual;
+}
+
+function sincronizarHorario_(d) {
+  const libro = abrirLibro_();
+  const hora = v => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : (v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'HH:mm') : ''); };
+  const ramos = mezclarTabla_(libro.getSheetByName('Ramos'), COLUMNAS_RAMOS, d.ramos,
+    f => esVerdad_(f[6]) ? { borrado: true, t: Number(f[5]) || 0 } : { n: String(f[1]), prof: String(f[2] || ''), sala: String(f[3] || ''), c: Number(f[4]) || 0, t: Number(f[5]) || 0 },
+    (id, r) => [id, r.n || '', r.prof || '', r.sala || '', r.c || 0, r.t || 0, !!r.borrado],
+    x => ({ n: String(x.n || 'Ramo').slice(0, 80), prof: String(x.prof || '').slice(0, 80), sala: String(x.sala || '').slice(0, 40), c: Number(x.c) || 0, t: Number(x.t) || Date.now() }));
+  const bloques = mezclarTabla_(libro.getSheetByName('Horario'), COLUMNAS_HORARIO, d.bloques,
+    f => esVerdad_(f[7]) ? { borrado: true, t: Number(f[6]) || 0 } : { ramo: String(f[1]), dia: Number(f[2]) || 0, ini: hora(f[3]), fin: hora(f[4]), sala: String(f[5] || ''), t: Number(f[6]) || 0 },
+    (id, b) => [id, b.ramo || '', b.borrado ? '' : b.dia, b.ini || '', b.fin || '', b.sala || '', b.t || 0, !!b.borrado],
+    x => ({ ramo: String(x.ramo || ''), dia: Number(x.dia) || 0, ini: hora(x.ini), fin: hora(x.fin), sala: String(x.sala || '').slice(0, 40), t: Number(x.t) || Date.now() }));
+  // la columna de horas se guarda como texto para que la hoja no la convierta en fecha
+  const hH = libro.getSheetByName('Horario');
+  if (hH.getLastRow() > 1) hH.getRange(2, 4, hH.getLastRow() - 1, 2).setNumberFormat('@');
+  const ajustes = leerAjustes_(libro);
+  let semestre = ajustes.semestre || null;
+  if (d.semestre && (!semestre || (d.semestre.t || 0) > (semestre.t || 0))) {
+    semestre = { inicio: String(d.semestre.inicio || ''), fin: String(d.semestre.fin || ''), t: Number(d.semestre.t) || Date.now() };
+    guardarAjuste_(libro, 'semestre', semestre);
+  }
+  return { ramos: ramos, bloques: bloques, semestre: semestre };
+}
+
+/* =====================================================================
  * 9) UTILIDADES
  * ===================================================================== */
 const LIBROS_ = ['GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA','1KI','2KI','1CH','2CH','EZR','NEH','EST','JOB','PSA','PRO','ECC','SNG','ISA','JER','LAM','EZK','DAN','HOS','JOL','AMO','OBA','JON','MIC','NAM','HAB','ZEP','HAG','ZEC','MAL','MAT','MRK','LUK','JHN','ACT','ROM','1CO','2CO','GAL','EPH','PHP','COL','1TH','2TH','1TI','2TI','TIT','PHM','HEB','JAS','1PE','2PE','1JN','2JN','3JN','JUD','REV'];
@@ -965,6 +1092,8 @@ function prepararHojas_(libro) {
   asegurarHoja_(libro, 'Progreso', COLUMNAS_PROGRESO, [140, 200, 70, 140]);
   asegurarHoja_(libro, 'Carpetas', COLUMNAS_CARPETAS, [140, 200, 60, 80, 140, 60, 200, 130, 70, 90, 200, 80]);
   asegurarHoja_(libro, 'Apuntes', COLUMNAS_APUNTES, [140, 240, 140, 60, 240, 200, 130, 130, 70, 120, 120]);
+  asegurarHoja_(libro, 'Ramos', COLUMNAS_RAMOS, [140, 200, 180, 100, 60, 130, 70]);
+  asegurarHoja_(libro, 'Horario', COLUMNAS_HORARIO, [140, 140, 50, 70, 70, 100, 130, 70]);
   asegurarHoja_(libro, 'Frases', COLUMNAS_FRASES, [200, 120, 180, 50, 200, 420, 120, 70, 300, 140, 90, 140, 200, 200]);
   // borra la pestaña vacía que Google crea por defecto
   ['Hoja 1', 'Sheet1'].forEach(n => {
