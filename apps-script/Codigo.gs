@@ -86,6 +86,7 @@ function doPost(e) {
       'apuntes.sincronizar': (d) => sincronizarApuntes_(d),
       'apuntes.importar': (d) => importarApunte_(d),
       'calendario.calendarios': () => listarCalendarios_(),
+      'cumpleanos.hoy': (d) => cumpleanosHoy_(d),
       'calendario.eventos': (d) => eventosCalendario_(d),
       'calendario.guardar': (d) => guardarEvento_(d),
       'calendario.borrar': (d) => borrarEvento_(d),
@@ -958,6 +959,31 @@ function listarCalendarios_() {
   }));
 }
 
+// Cumpleaños: eventos tipo «Cumpleaños» de Google Calendar, el calendario de
+// cumpleaños de los contactos o eventos cuyo título diga «cumpleaños».
+function esCumple_(ev, cal) {
+  try { if (CalendarApp.EventType && ev.getEventType() === CalendarApp.EventType.BIRTHDAY) return true; } catch (e) {}
+  if (String(cal).indexOf('#contacts@') >= 0) return true;
+  return /cumplea[ñn]os|birthday/i.test(ev.getTitle() || '');
+}
+function nombreCumple_(titulo) {
+  return String(titulo || '').replace(/^\s*(cumplea[ñn]os|cumple)\s*(del?\s+)?[:\-–]?\s*/i, '')
+    .replace(/[’']s birthday\s*$/i, '').replace(/^\s*birthday\s*[:\-–]?\s*/i, '').replace(/^\s*[🎂🎉]\s*/u, '').trim() || String(titulo || '').trim();
+}
+function cumpleanosHoy_(d) {
+  const desde = new Date(Number(d.desde)), hasta = new Date(Number(d.hasta));
+  const nombres = [];
+  CalendarApp.getAllCalendars().forEach(cal => {
+    const id = cal.getId();
+    cal.getEvents(desde, hasta).forEach(ev => {
+      if (!esCumple_(ev, id)) return;
+      const n = nombreCumple_(ev.getTitle());
+      if (n && nombres.indexOf(n) < 0) nombres.push(n);
+    });
+  });
+  return { nombres: nombres };
+}
+
 function eventoAObjeto_(ev, cal) {
   const todo = ev.isAllDayEvent();
   const o = {
@@ -967,6 +993,7 @@ function eventoAObjeto_(ev, cal) {
     lugar: ev.getLocation() || '', desc: ev.getDescription() || '', rec: ev.isRecurringEvent()
   };
   ETIQUETAS_.forEach(k => { const v = ev.getTag('miDiario.' + k); if (v) o[k] = v; });
+  if (todo && esCumple_(ev, cal)) o.cumple = true;
   return o;
 }
 

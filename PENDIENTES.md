@@ -17,6 +17,7 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Cumpleaños del día en el inicio (píldora chica bajo el saludo) y con 🎂 en el calendario
 - [x] Calendario: Mes con puntitos, Semana con barras, crear y editar eventos en Google Calendar, pruebas y entregas por ramo, nota después de la prueba; Horario con ramos (profesor, sala, color) y semestre
 - [x] Inicio con 6 cuadros (Libros y Calendario) y sexto color de la paleta: menta suave
 - [x] Apuntes, etapa 4: «Importar notas…» (.docx, .doc, .txt o link de un Google Doc) en cualquier carpeta; el texto de color pasa a fucsia

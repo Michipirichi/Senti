@@ -48,6 +48,31 @@ function versiculoDelDia(fecha) {
   return lista[indice];
 }
 
+// ---------- Cumpleaños del día (desde Google Calendar) ----------
+const CLAVE_CUMPLES = "miDiario.cumples";
+function pintarCumples(nombres) {
+  const el = document.getElementById("cumples");
+  if (!nombres || !nombres.length) { el.hidden = true; return; }
+  const lista = nombres.length === 1 ? nombres[0] : nombres.slice(0, -1).join(", ") + " y " + nombres[nombres.length - 1];
+  el.textContent = "🎂 Hoy " + (nombres.length === 1 ? "cumple " : "cumplen ") + lista;
+  el.title = el.textContent;
+  el.hidden = false;
+}
+async function cargarCumples(ahora) {
+  const hoy = new Date(ahora); hoy.setHours(0, 0, 0, 0);
+  const clave = hoy.toDateString();
+  let guardado = null;
+  try { guardado = JSON.parse(localStorage.getItem(CLAVE_CUMPLES)); } catch (e) {}
+  pintarCumples(guardado && guardado.dia === clave ? guardado.nombres : []);
+  if (!Nube.activa() || !Nube.claveGuardada()) return;
+  try {
+    const manana = new Date(hoy); manana.setDate(manana.getDate() + 1);
+    const r = await Nube.llamar("cumpleanos.hoy", { desde: hoy.getTime(), hasta: manana.getTime() });
+    localStorage.setItem(CLAVE_CUMPLES, JSON.stringify({ dia: clave, nombres: r.nombres || [] }));
+    if (ultimoDia === ahora.toDateString()) pintarCumples(r.nombres || []);
+  } catch (e) {}   // sin conexión o script sin actualizar: queda lo guardado
+}
+
 // ---------- Pintar la página principal ----------
 let ultimoDia = null;
 
@@ -67,6 +92,7 @@ function actualizarInicio() {
   const dia = ahora.toDateString();
   if (dia !== ultimoDia) {
     ultimoDia = dia;
+    cargarCumples(ahora);
     const v = versiculoDelDia(ahora);
     if (v) {
       document.getElementById("verse-text").textContent = `“${v.texto}”`;

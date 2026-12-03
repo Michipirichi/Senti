@@ -139,7 +139,7 @@ function pintarDia() {
     if (it.e) {
       const e = it.e;
       btn.innerHTML = '<span class="barra" style="background:' + colorEvento(e) + '"></span><span>' +
-        "<b>" + etiquetaTipo(e) + esc(e.ti || "Sin título") + "</b><small>" + esc(textoHora(e)) +
+        "<b>" + (e.cumple ? "🎂 " : "") + etiquetaTipo(e) + esc(e.ti || "Sin título") + "</b><small>" + esc(textoHora(e)) +
         (e.lugar ? " · " + esc(e.lugar) : "") + (e.tipo === "prueba" && e.nota ? " · Nota " + esc(notaTexto(e.nota)) : "") + "</small></span>";
       btn.addEventListener("click", () => abrirEvento(e));
     } else {

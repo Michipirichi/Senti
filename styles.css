@@ -249,3 +249,12 @@ body.menu-open .scrim { opacity: 1; pointer-events: auto; }
   .app { height: auto; min-height: 100dvh; }
   .tiles { min-height: 380px; }
 }
+
+/* Cumpleaños del día: una píldora chica bajo el saludo */
+.cumples {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  margin: -4px 0 10px; padding: 4px 12px; border-radius: 999px;
+  background: #bfdccf; color: #2f4a3e; font-size: .85rem; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cumples[hidden] { display: none; }

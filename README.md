@@ -4,6 +4,7 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 
 ## Estado actual
 - Página principal con saludo según la hora (Buenos días / tardes / noches) y versículo del día (Reina-Valera 1909).
+- Cumpleaños del día (de Google Calendar) en una píldora menta bajo el saludo; solo aparece si alguien está de cumpleaños.
 - Seis accesos directos (2 × 3): Finanzas, Universidad, Biblia, Apuntes, Libros y Calendario.
 - **Calendario:** vista Mes (puntitos por evento) y Semana (barras por hora, con el horario de clases encima si se quiere); crear, editar y borrar eventos de Google Calendar; marcar un evento como Prueba o Entrega de un ramo y, cuando la prueba ya pasó, agregar la nota. Pestaña Horario con los ramos (profesor, sala y color) y las fechas del semestre. Los eventos que se repiten solo se ven (se cambian en Google Calendar).
 - Barra lateral colapsable con los accesos.
