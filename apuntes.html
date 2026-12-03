@@ -75,7 +75,7 @@
       <span class="sep"></span>
       <button data-cmd="bold" aria-label="Negrita"><b>B</b></button>
       <button data-cmd="italic" aria-label="Cursiva"><i>I</i></button>
-      <button data-cmd="fucsia" aria-label="Fucsia" class="b-fucsia">A</button>
+      <button data-cmd="formato" aria-label="Color y tamaño del texto" class="b-fucsia">A</button>
       <span class="sep"></span>
       <button data-cmd="titulo" aria-label="Título">T</button>
       <button data-cmd="insertUnorderedList" aria-label="Lista con viñetas">
@@ -90,6 +90,22 @@
       <button data-cmd="insertOrderedList" aria-label="Lista numerada">
         <svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5h1.5v3M4 8h3M4 11.5h2.5L4 15h3"/></svg>
       </button>
+    </div>
+    <div id="menu-formato" class="menu-formato" hidden role="menu" aria-label="Color y tamaño del texto">
+      <div class="mf-colores">
+        <button data-color="" class="mf-sin" aria-label="Sin color">A</button>
+        <button data-color="f" class="tc-f" aria-label="Fucsia">A</button>
+        <button data-color="r" class="tc-r" aria-label="Rosa">A</button>
+        <button data-color="l" class="tc-l" aria-label="Lila">A</button>
+        <button data-color="d" class="tc-d" aria-label="Denim">A</button>
+        <button data-color="p" class="tc-p" aria-label="Polar">A</button>
+        <button data-color="m" class="tc-m" aria-label="Menta">A</button>
+      </div>
+      <div class="mf-tamanos">
+        <button data-tam="s" class="mf-s">Pequeña</button>
+        <button data-tam="n">Normal</button>
+        <button data-tam="g" class="mf-g">Grande</button>
+      </div>
     </div>
     <div id="ed-texto" class="ed-texto" contenteditable="true" spellcheck="true" data-vacio="Escribe tu apunte…"></div>
   </main>

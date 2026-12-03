@@ -45,14 +45,27 @@ function aviso(t) { const el = $("toast"); el.textContent = t; el.classList.add(
 function estado(e) { $("estado-sync").className = "estado-sync " + (e || ""); }
 
 // ---------- Bloques <-> HTML ----------
-// Bloques: [{ t: 'p' | 'h' | 'ul' | 'ol', r: [[texto, 'bif']] }]  b = negrita, i = cursiva, f = fucsia
+// Bloques: [{ t: 'p' | 'h' | 'ul' | 'ol', r: [[texto, 'bif']] }]  b = negrita, i = cursiva, t = minuto del video
+// Color (uno): f = fucsia, r = rosa, l = lila, d = denim, p = polar, m = menta · Tamaño: s = pequeña, g = grande
 const esc = (s) => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const COLORES_TEXTO = [
+  { k: "f", n: "Fucsia", claro: "#d8487a", oscuro: "#f27aa6" },
+  { k: "r", n: "Rosa", claro: "#d9727f", oscuro: "#f3a0ad" },
+  { k: "l", n: "Lila", claro: "#a66aa2", oscuro: "#cca1c9" },
+  { k: "d", n: "Denim", claro: "#5f73a8", oscuro: "#a9b6d6" },
+  { k: "p", n: "Polar", claro: "#5b8fb8", oscuro: "#bed1e3" },
+  { k: "m", n: "Menta", claro: "#4e9a7b", oscuro: "#bfdccf" }
+];
+const LETRAS_COLOR = COLORES_TEXTO.map(c => c.k).join("");
+const colorDe = (fl) => [...(fl || "")].find(ch => LETRAS_COLOR.includes(ch)) || "";
+const tamanoDe = (fl) => (fl || "").includes("s") ? "s" : (fl || "").includes("g") ? "g" : "";
 function runsHTML(r) {
   return (r || []).map(([x, fl]) => {
     let h = esc(x);
     fl = fl || "";
     if (fl.includes("t")) return `<span class="min" contenteditable="false">${h}</span>`;
-    if (fl.includes("f")) h = `<span class="fuc">${h}</span>`;
+    const c = colorDe(fl), z = tamanoDe(fl);
+    if (c || z) h = `<span class="${[c && "tc-" + c, z && "tz-" + z].filter(Boolean).join(" ")}">${h}</span>`;
     if (fl.includes("i")) h = `<i>${h}</i>`;
     if (fl.includes("b")) h = `<b>${h}</b>`;
     return h;
@@ -64,8 +77,8 @@ const ICONO_FLECHA = '<svg class="flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-
 const ICONO_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function htmlCita(ref, v, texto) {
   return `<div class="cita" contenteditable="false" data-ref="${escAttr(ref)}" data-v="${escAttr(v)}">` +
-    `<div class="cita-cab" role="button" aria-label="Abrir o cerrar la cita">${ICONO_FLECHA}<span>${esc(ref)}</span>` +
-    (v ? `<span class="ver">· ${esc(v)}</span>` : "") +
+    `<div class="cita-cab" role="button" aria-label="Abrir o cerrar la cita">${ICONO_FLECHA}<span class="ref">${esc(ref)}</span>` +
+    (v ? `<span class="ver">${esc(v)}</span>` : "") +
     `<span class="quitar" role="button" aria-label="Quitar la cita">${ICONO_X}</span></div>` +
     `<div class="cita-txt">${esc(texto)}</div></div>`;
 }
@@ -90,15 +103,28 @@ function bloquesAHTML(bloques) {
 }
 
 const BLOQUE = new Set(["DIV", "P", "H1", "H2", "H3", "H4", "H5", "H6", "UL", "OL", "BLOCKQUOTE", "LI"]);
-let colorFucsia = "";
-function rgbFucsia() {
-  const prueba = document.createElement("span");
-  prueba.style.color = getComputedStyle(document.documentElement).getPropertyValue("--fucsia").trim();
-  document.body.appendChild(prueba);
-  const c = getComputedStyle(prueba).color;
-  prueba.remove();
-  return c;
+// Colores: cualquier color con tinte (también lo pegado de otras apps) pasa al más parecido de la paleta
+const aRGB = (c) => {
+  c = String(c || "").trim();
+  let m = c.match(/^#([0-9a-f]{6})$/i);
+  if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+  m = c.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/);
+  if (m && (m[4] == null || +m[4] > 0.3)) return [+m[1], +m[2], +m[3]];
+  return null;
+};
+const PALETA_RGB = COLORES_TEXTO.flatMap(c => [[c.k, aRGB(c.claro)], [c.k, aRGB(c.oscuro)]]);
+function letraColor(css, normal) {
+  const v = aRGB(css);
+  if (!v || (normal && v.join() === normal.join())) return "";
+  if (Math.max(...v) - Math.min(...v) < 28) return "";   // negro, gris o blanco: sin color
+  let mejor = "", dist = Infinity;
+  PALETA_RGB.forEach(([k, p]) => {
+    const d = (v[0] - p[0]) ** 2 * 2 + (v[1] - p[1]) ** 2 * 4 + (v[2] - p[2]) ** 2 * 3;
+    if (d < dist) { dist = d; mejor = k; }
+  });
+  return mejor;
 }
+let colorNormal = null, tamanoBase = 16;
 function agregarRuns(nodo, r, esTitulo) {
   const empujar = (x, fl) => {
     if (!x) return;
@@ -108,9 +134,11 @@ function agregarRuns(nodo, r, esTitulo) {
     if (n.nodeType === 3) {
       const el = n.parentElement;
       const cs = getComputedStyle(el);
+      const z = parseFloat(cs.fontSize) / tamanoBase;
       const fl = (!esTitulo && (parseInt(cs.fontWeight, 10) >= 600) ? "b" : "") +
                  (cs.fontStyle === "italic" ? "i" : "") +
-                 (el.closest(".fuc") || cs.color === colorFucsia ? "f" : "");
+                 (el.closest(".fuc") ? "f" : letraColor(cs.color, colorNormal)) +
+                 (esTitulo ? "" : z < 0.93 ? "s" : z > 1.12 ? "g" : "");
       empujar(n.nodeValue.replace(/ /g, " "), fl);
     } else if (n.nodeType === 1) {
       if (n.tagName === "BR") { empujar("\n", ""); return; }
@@ -124,8 +152,23 @@ function agregarRuns(nodo, r, esTitulo) {
   // los bloques (párrafos, títulos, ítems) se recorren por dentro; lo demás (negrita, marcas de minuto…) entero
   if (nodo.nodeType === 1 && BLOQUE.has(nodo.tagName)) nodo.childNodes.forEach(recorrer); else recorrer(nodo);
 }
+// Una cita nunca va dentro de una negrita, color o tamaño (pasa al pegar texto con formato)
+function sacarCita(cita, raiz) {
+  let p = cita.parentNode;
+  while (p && p !== raiz && !BLOQUE.has(p.tagName)) {
+    const resto = p.cloneNode(false);
+    while (cita.nextSibling) resto.appendChild(cita.nextSibling);
+    p.after(cita);
+    if (resto.textContent) cita.after(resto);
+    if (!p.textContent && !p.querySelector("br,.min")) p.remove();
+    p = cita.parentNode;
+  }
+}
 function htmlABloques(raiz) {
-  colorFucsia = rgbFucsia();
+  const csR = getComputedStyle(raiz);
+  colorNormal = aRGB(csR.color);
+  tamanoBase = parseFloat(csR.fontSize) || 16;
+  raiz.querySelectorAll(".cita").forEach(c => { if (c.parentNode !== raiz && !BLOQUE.has(c.parentNode.tagName)) sacarCita(c, raiz); });
   const out = [];
   const contenedor = (cont) => {
     let actual = null;
@@ -272,7 +315,7 @@ $("btn-atras").addEventListener("click", async () => {
   else location.href = "index.html";
 });
 
-const COLORES = ["var(--k0)", "var(--k1)", "var(--k2)", "var(--k3)", "var(--k4)"];
+const COLORES = ["var(--k0)", "var(--k1)", "var(--k2)", "var(--k3)", "var(--k4)", "var(--k5)"];
 const ICONO_CARPETA = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const ICONO_SERIE = '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a1 1 0 0 1 1 1v12"/><path d="M10 11l4 2.5-4 2.5z"/></svg>';
 const fecha = (t) => new Date(t).toLocaleDateString("es-CL", { day: "numeric", month: "short" });
@@ -941,6 +984,7 @@ $("hci-insertar").addEventListener("click", async () => {
   tmp.innerHTML = htmlCita(ref, ver, texto);
   const cita = tmp.firstChild;
   r.insertNode(cita);
+  sacarCita(cita, ed);
   // una línea después de la cita para seguir escribiendo
   let sig = cita.nextSibling;
   if (!sig || (sig.nodeType === 3 && !sig.nodeValue.trim() && !sig.nextSibling)) {
@@ -1042,13 +1086,8 @@ function comando(cmd) {
   tomarFoto();
   if (cmd === "cita") { abrirHojaCita(); return; }
   if (cmd === "minuto") { insertarMinuto(); editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 700); tomarFoto(); return; }
-  if (cmd === "fucsia") {
-    const fuc = getComputedStyle(document.documentElement).getPropertyValue("--fucsia").trim();
-    const actual = document.queryCommandValue("foreColor");
-    const yaFucsia = actual && actual.replace(/\s/g, "") === rgbFucsia().replace(/\s/g, "");
-    document.execCommand("styleWithCSS", false, true);
-    document.execCommand("foreColor", false, yaFucsia ? getComputedStyle($("ed-texto")).color : fuc);
-  } else if (cmd === "titulo") {
+  if (cmd === "formato") { abrirMenuFormato(); return; }
+  if (cmd === "titulo") {
     const bloque = (document.queryCommandValue("formatBlock") || "").toLowerCase();
     document.execCommand("formatBlock", false, bloque === "h2" ? "div" : "h2");
   } else {
@@ -1073,7 +1112,7 @@ function marcarBotones() {
     let on = false;
     try {
       if (!dentro) on = false;
-      else if (c === "fucsia") on = (document.queryCommandValue("foreColor") || "").replace(/\s/g, "") === rgbFucsia().replace(/\s/g, "");
+      else if (c === "formato") { pintarBotonFormato(); on = false; }
       else if (c === "titulo") on = (document.queryCommandValue("formatBlock") || "").toLowerCase() === "h2";
       else on = document.queryCommandState(c);
     } catch (e) {}
@@ -1081,6 +1120,104 @@ function marcarBotones() {
   });
 }
 document.addEventListener("selectionchange", marcarBotones);
+
+// ---------- Menú «A»: color y tamaño del texto ----------
+let rangoFormato = null;
+const modoOscuro = () => document.documentElement.dataset.modo === "oscuro";
+function colorActual() {
+  try { return letraColor(document.queryCommandValue("foreColor"), aRGB(getComputedStyle($("ed-texto")).color)); } catch (e) { return ""; }
+}
+function pintarBotonFormato() {
+  const b = document.querySelector('[data-cmd="formato"]');
+  const c = COLORES_TEXTO.find(x => x.k === colorActual());
+  b.style.setProperty("--subrayado", c ? (modoOscuro() ? c.oscuro : c.claro) : "var(--fucsia)");
+}
+function tamanoActual() {
+  const s = getSelection();
+  if (!s.rangeCount) return "";
+  let n = s.anchorNode;
+  if (n && n.nodeType === 3) n = n.parentElement;
+  if (!n || !$("ed-texto").contains(n)) return "";
+  const z = parseFloat(getComputedStyle(n).fontSize) / (parseFloat(getComputedStyle($("ed-texto")).fontSize) || 16);
+  return z < 0.93 ? "s" : z > 1.12 ? "g" : "n";
+}
+function abrirMenuFormato() {
+  const s = getSelection();
+  rangoFormato = s.rangeCount && $("ed-texto").contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null;
+  const m = $("menu-formato");
+  const actual = colorActual(), tam = tamanoActual();
+  m.querySelectorAll("[data-color]").forEach(b => b.classList.toggle("activo", b.dataset.color === actual));
+  m.querySelectorAll("[data-tam]").forEach(b => b.classList.toggle("activo", b.dataset.tam === tam));
+  const barra = document.querySelector(".barra-formato").getBoundingClientRect();
+  m.style.top = Math.round(barra.bottom + 6) + "px";
+  m.hidden = false;
+}
+function cerrarMenuFormato() { $("menu-formato").hidden = true; }
+function recuperarSeleccion() {
+  const ed = $("ed-texto");
+  ed.focus();
+  if (rangoFormato) { const s = getSelection(); s.removeAllRanges(); s.addRange(rangoFormato); }
+}
+function despuesDeFormato() {
+  editorSucio = true;
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(guardarEditor, 700);
+  tomarFoto();
+  marcarBotones();
+}
+function aplicarColor(k) {
+  recuperarSeleccion();
+  tomarFoto();
+  const c = COLORES_TEXTO.find(x => x.k === k);
+  const valor = c ? (modoOscuro() ? c.oscuro : c.claro) : getComputedStyle($("ed-texto")).color;
+  document.execCommand("styleWithCSS", false, true);
+  document.execCommand("foreColor", false, valor);
+  despuesDeFormato();
+}
+function aplicarTamano(t) {
+  recuperarSeleccion();
+  const s = getSelection();
+  if (!s.rangeCount || s.isCollapsed) { aviso("Selecciona primero el texto"); return; }
+  tomarFoto();
+  const ed = $("ed-texto");
+  document.execCommand("styleWithCSS", false, false);
+  document.execCommand("fontSize", false, "7");
+  const nuevos = [];
+  ed.querySelectorAll('font[size="7"]').forEach(f => {
+    const sp = document.createElement("span");
+    sp.className = "tz-" + t;
+    while (f.firstChild) sp.appendChild(f.firstChild);
+    // lo de adentro deja de tener su propio tamaño
+    sp.querySelectorAll("*").forEach(x => {
+      if (x.style && x.style.fontSize) x.style.fontSize = "";
+      x.classList && x.classList.remove("tz-s", "tz-g", "tz-n");
+      if (x.tagName === "FONT") x.removeAttribute("size");
+    });
+    f.replaceWith(sp);
+    nuevos.push(sp);
+  });
+  // en Chrome, «tamaño 7» también puede quedar como estilo en línea
+  ed.querySelectorAll('span[style*="xxx-large"]').forEach(x => { x.style.fontSize = ""; x.classList.add("tz-" + t); nuevos.push(x); });
+  if (nuevos.length) {
+    const r = document.createRange();
+    r.setStartBefore(nuevos[0]); r.setEndAfter(nuevos[nuevos.length - 1]);
+    s.removeAllRanges(); s.addRange(r);
+  }
+  despuesDeFormato();
+}
+$("menu-formato").querySelectorAll("button").forEach(b => {
+  b.addEventListener("mousedown", e => e.preventDefault());
+  b.addEventListener("click", () => {
+    if (b.dataset.color != null) aplicarColor(b.dataset.color);
+    else if (b.dataset.tam) aplicarTamano(b.dataset.tam);
+    cerrarMenuFormato();
+  });
+});
+document.addEventListener("pointerdown", (e) => {
+  if ($("menu-formato").hidden) return;
+  if (!e.target.closest("#menu-formato") && !e.target.closest('[data-cmd="formato"]')) cerrarMenuFormato();
+});
+window.addEventListener("scroll", cerrarMenuFormato, { passive: true });
 $("ed-texto").addEventListener("keydown", (e) => {
   if (!(e.ctrlKey || e.metaKey)) return;
   const k = e.key.toLowerCase();

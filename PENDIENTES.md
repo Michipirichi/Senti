@@ -17,6 +17,8 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Apuntes: citas más sutiles (referencia rosada, cursiva y con subrayado punteado; texto siempre en cursiva, sin negrita), 6 colores de letra (fucsia, rosa, lila, denim, polar, menta) y 3 tamaños (botón A), también en Docs
+- [x] Menta como sexto color de carpetas y series, y quinto color de los destacados de la Biblia (nombre editable)
 - [x] Cumpleaños del día en el inicio (píldora chica bajo el saludo) y con 🎂 en el calendario
 - [x] Calendario: Mes con puntitos, Semana con barras, crear y editar eventos en Google Calendar, pruebas y entregas por ramo, nota después de la prueba; Horario con ramos (profesor, sala, color) y semestre
 - [x] Inicio con 6 cuadros (Libros y Calendario) y sexto color de la paleta: menta suave

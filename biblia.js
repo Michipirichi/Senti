@@ -289,7 +289,7 @@ window.addEventListener("scroll", () => {
 // ---------- Destacados y comentarios (guardados en este dispositivo) ----------
 const CLAVE_MARCAS = "miDiario.biblia.marcas";
 const CLAVE_CATEGORIAS = "miDiario.biblia.categorias";
-const NOMBRES_INICIALES = ["Promesas", "Oración", "Enseñanza", "Me encanta"];
+const NOMBRES_INICIALES = ["Promesas", "Oración", "Enseñanza", "Me encanta", "Menta"];
 const ICONO_GLOBO = '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z"/></svg>';
 
 function leerJSON(clave, defecto) {
@@ -299,6 +299,9 @@ function leerJSON(clave, defecto) {
 let marcas = leerJSON(CLAVE_MARCAS, {});
 let categorias = leerJSON(CLAVE_CATEGORIAS, NOMBRES_INICIALES.slice());
 let categoriasT = +(localStorage.getItem(CLAVE_CATEGORIAS + ".t") || 0);
+// el quinto color (menta) llegó después: se completa la lista con su nombre inicial
+function completarCategorias() { while (categorias.length < NOMBRES_INICIALES.length) categorias.push(NOMBRES_INICIALES[categorias.length]); }
+completarCategorias();
 function guardarMarcas(sinSubir) {
   try { localStorage.setItem(CLAVE_MARCAS, JSON.stringify(marcas)); } catch (e) {}
   if (!sinSubir) programarSync();
@@ -522,7 +525,8 @@ async function sincronizar() {
     marcas = nuevo;
     guardarMarcas(true);
     if (r.categorias && (r.categorias.t || 0) > categoriasT) {
-      categorias = r.categorias.nombres;
+      categorias = r.categorias.nombres.slice();
+      completarCategorias();
       categoriasT = r.categorias.t;
       guardarCategorias(true);
     }

@@ -16,7 +16,7 @@
  *    en carpetas, y trae a la app lo que edites directamente en Docs.
  */
 
-const VERSION_API = 11;
+const VERSION_API = 12;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -469,10 +469,10 @@ function comentarioDrive_(metodo, docId, comId, cuerpo) {
  *      - "pestanas": un solo Doc con el nombre de la carpeta y una pestaña por apunte
  *      - "docs":     un Doc por apunte, con el título del apunte arriba (estilo Título)
  *    Los apuntes sin carpeta van como Docs separados.
- *    Formatos que se conservan: títulos, listas, negrita, cursiva y fucsia.
+ *    Formatos que se conservan: títulos, listas, negrita, cursiva, 6 colores de letra y 3 tamaños.
  *    Las marcas de minuto del video quedan como enlaces a YouTube en ese segundo.
  *  (Calendario: ver sección 10. Ramos, horario y semestre: pestañas Ramos y Horario.)
- *    Las citas quedan como «Referencia (Versión): “texto”», con la referencia enlazada a BibleGateway.
+ *    Las citas quedan como «Referencia (Versión): “texto”»: la referencia rosada, en cursiva y enlazada a BibleGateway.
  *    Las pestañas usan el servicio avanzado "Google Docs API" (hay que activarlo una vez).
  * ===================================================================== */
 const COLUMNAS_CARPETAS = ['Id', 'Nombre', 'Color', 'Tipo', 'Dentro de', 'Orden', 'Carpeta Drive', 'Actualizado', 'Borrado',
@@ -480,6 +480,27 @@ const COLUMNAS_CARPETAS = ['Id', 'Nombre', 'Color', 'Tipo', 'Dentro de', 'Orden'
 const COLUMNAS_APUNTES = ['Id', 'Título', 'Carpeta', 'Orden', 'Video', 'Doc', 'Actualizado', 'Escrito en el Doc', 'Borrado',
   'Pestaña', 'Huella'];
 const FUCSIA = '#d8487a';
+// Colores de letra de la app (los mismos tonos que en modo claro) y tamaños: s = pequeña, g = grande
+const COLORES_TEXTO_ = { f: FUCSIA, r: '#d9727f', l: '#a66aa2', d: '#5f73a8', p: '#5b8fb8', m: '#4e9a7b' };
+const COLOR_REF_CITA = '#d9727f', COLOR_VERSION_CITA = '#8a8296';
+const TAMANOS_ = { s: 9, n: 11, g: 14 };
+function rgbHex_(h) { h = String(h || '').replace('#', ''); if (h.length === 3) h = h.replace(/(.)/g, '$1$1'); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); }
+// Pasa un color de Docs a la letra de la paleta: el tono exacto, o el más parecido.
+// Al importar (cualquierColor) todo color con tinte cuenta; si no, solo los que se parecen bastante.
+function letraColor_(col, cualquierColor) {
+  col = String(col || '').toLowerCase();
+  if (!col) return '';
+  for (const k in COLORES_TEXTO_) if (COLORES_TEXTO_[k] === col) return k;
+  const v = rgbHex_(col);
+  if (v.some(isNaN) || Math.max.apply(null, v) - Math.min.apply(null, v) < 28) return '';   // negro, gris o blanco
+  let mejor = '', dist = Infinity;
+  Object.keys(COLORES_TEXTO_).forEach(k => {
+    const p = rgbHex_(COLORES_TEXTO_[k]);
+    const d = Math.pow(v[0] - p[0], 2) * 2 + Math.pow(v[1] - p[1], 2) * 4 + Math.pow(v[2] - p[2], 2) * 3;
+    if (d < dist) { dist = d; mejor = k; }
+  });
+  return (cualquierColor || dist <= 9000) ? mejor : '';
+}
 
 function carpetaApuntesRaiz_() {
   let c = obtenerPorId_(PROPS.getProperty('APUNTES_ID'), id => DriveApp.getFolderById(id));
@@ -773,7 +794,8 @@ function sincronizarApuntes_(d) {
 
 /**
  * Bloques: [{ t: 'p' | 'h' | 'ul' | 'ol', r: [[texto, 'bif']] }]
- * b = negrita, i = cursiva, f = fucsia. Si viene titulo, va arriba con estilo "Título".
+ * b = negrita, i = cursiva; color f/r/l/d/p/m (fucsia, rosa, lila, denim, polar, menta);
+ * tamaño s (pequeña) o g (grande); t = minuto del video. Si viene titulo, va arriba con estilo "Título".
  */
 function escribirBloques_(cuerpo, bloques, titulo, video) {
   const idVideo = idYouTube_(video);
@@ -792,16 +814,23 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
     const texto = (bl.r || []).map(r => r[0]).join('');
     let p;
     if (bl.t === 'c') {
-      // Cita: «Mateo 11:28 (NTV): “texto”» — la referencia en negrita con enlace a BibleGateway, el texto en cursiva
-      const cab = bl.ref + (bl.v ? ' (' + bl.v + ')' : '');
+      // Cita: «Mateo 11:28 (NTV): “texto”» — solo la referencia es enlace (rosada y en cursiva),
+      // la versión va chica y gris, y el texto siempre en cursiva y sin negrita
+      const ver = bl.v ? ' (' + bl.v + ')' : '';
+      const cab = bl.ref + ver;
       const cuerpoCita = '“' + texto + '”';
       p = parrafo(cab + ': ' + cuerpoCita);
       p.setHeading(H.NORMAL);
       const tx = p.editAsText();
-      tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null);
-      tx.setBold(0, cab.length - 1, true);
-      tx.setLinkUrl(0, cab.length - 1, enlaceCita_(bl.ref, bl.v));
-      tx.setItalic(cab.length + 2, cab.length + 1 + cuerpoCita.length, true);
+      const largo = cab.length + 2 + cuerpoCita.length;
+      tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null); tx.setUnderline(false); tx.setFontSize(TAMANOS_.n);
+      const finRef = bl.ref.length - 1;
+      tx.setLinkUrl(0, finRef, enlaceCita_(bl.ref, bl.v));
+      tx.setItalic(0, finRef, true);
+      tx.setForegroundColor(0, finRef, COLOR_REF_CITA);
+      tx.setUnderline(0, finRef, true);
+      if (ver) { tx.setForegroundColor(bl.ref.length, cab.length - 1, COLOR_VERSION_CITA); tx.setFontSize(bl.ref.length, cab.length - 1, TAMANOS_.s); }
+      tx.setItalic(cab.length + 2, largo - 1, true);
       return;
     }
     if (bl.t === 'ul' || bl.t === 'ol') {
@@ -814,6 +843,8 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
     if (!texto) return;
     const tx = p.editAsText();
     tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null);
+    const esTitulo = bl.t === 'h';
+    if (!esTitulo) tx.setFontSize(TAMANOS_.n);
     let pos = 0;
     (bl.r || []).forEach(([x, fl]) => {
       if (!x) return;
@@ -821,7 +852,10 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
       fl = fl || '';
       if (fl.indexOf('b') >= 0) tx.setBold(pos, fin, true);
       if (fl.indexOf('i') >= 0) tx.setItalic(pos, fin, true);
-      if (fl.indexOf('f') >= 0) tx.setForegroundColor(pos, fin, FUCSIA);
+      const col = fl.split('').filter(ch => COLORES_TEXTO_[ch])[0];
+      if (col) tx.setForegroundColor(pos, fin, COLORES_TEXTO_[col]);
+      if (!esTitulo && fl.indexOf('s') >= 0) tx.setFontSize(pos, fin, TAMANOS_.s);
+      if (!esTitulo && fl.indexOf('g') >= 0) tx.setFontSize(pos, fin, TAMANOS_.g);
       if (fl.indexOf('t') >= 0 && video) tx.setLinkUrl(pos, fin, enlaceMinuto_(video, idVideo, segundos_(x)));   // marca de minuto
       pos = fin + 1;
     });
@@ -852,7 +886,7 @@ function segundos_(texto) {
 /**
  * Importar: un Google Doc (por su link) o un archivo .docx / .doc que manda el celular.
  * El archivo se convierte a Google Doc con la API de Drive, se lee y la copia temporal va a la papelera.
- * Cualquier texto de color se trae como fucsia.
+ * Cualquier texto de color se trae con el color más parecido de la paleta.
  */
 function importarApunte_(d) {
   if (d.enlace) {
@@ -929,8 +963,9 @@ function leerBloques_(cuerpo, cualquierColor) {
         const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
         const enlace = String(tx.getLinkUrl(ini) || '');
         const esMinuto = /(youtu|facebook\.com|fb\.watch|drive\.google)/.test(enlace) && /[?&#]t=\d+/.test(enlace);
-        const destacado = col === FUCSIA || (cualquierColor && col && !/^#(000000|000|1f1f1f|202124|222222|333333|434343|595959|666666)$/.test(col));
-        const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + (destacado ? 'f' : '');
+        const tam = t === 'h' ? null : tx.getFontSize(ini);
+        const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + letraColor_(col, cualquierColor) +
+          (tam && tam <= 9.5 ? 's' : tam && tam >= 13 ? 'g' : '');
         const x = texto.slice(ini, fin);
         if (r.length && r[r.length - 1][1] === fl) r[r.length - 1][0] += x; else r.push([x, fl]);
       });
