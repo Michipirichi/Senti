@@ -231,12 +231,13 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------- Navegación ----------
-function ruta() { const p = new URLSearchParams(location.hash.slice(1)); return { c: p.get("c"), a: p.get("a") }; }
+function ruta() { const p = new URLSearchParams(location.hash.slice(1)); return { c: p.get("c"), a: p.get("a"), b: p.has("buscar") }; }
 function ir(h) { location.hash = h ? "#" + new URLSearchParams(h) : ""; }
 window.addEventListener("hashchange", async () => { await cerrarEditor(); render(); });
 $("btn-atras").addEventListener("click", async () => {
   const r = ruta();
-  if (r.a) { const a = indice[r.a]; ir(a && a.ca ? { c: a.ca } : null); }
+  if (r.b) history.back();
+  else if (r.a) { const a = indice[r.a]; ir(a && a.ca ? { c: a.ca } : null); }
   else if (r.c) { const c = carpetas[r.c]; ir(c && c.padre ? { c: c.padre } : null); }
   else location.href = "index.html";
 });
@@ -257,7 +258,10 @@ function apuntesDe(ca, porOrden) {
 
 function render() {
   const r = ruta();
+  $("v-buscar").hidden = true;
+  $("btn-buscar").hidden = !!r.a;
   if (r.a) return abrirEditor(r.a);
+  if (r.b) return abrirBuscador();
   $("v-editor").hidden = true;
   $("btn-mas").hidden = true;
   const v = $("v-lista");
@@ -353,6 +357,73 @@ function accesoPlanes() {
   a.querySelector("small").textContent = sub;
   return a;
 }
+
+// ---------- Buscador (títulos y contenido) ----------
+const normal = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+let textos = null;   // id -> texto plano (se arma una vez, desde lo guardado en el celular)
+async function cargarTextos() {
+  textos = {};
+  for (const id of Object.keys(indice)) {
+    if (!vivo(indice[id])) continue;
+    let c = null;
+    try { c = await dbLeer("apunte:" + id); } catch (e) {}
+    textos[id] = c ? textoPlano(c.b) : (indice[id].res || "");
+  }
+}
+function rutaDe(ca) {
+  const c = carpetas[ca];
+  if (!vivo(c)) return { nombre: "Sin carpeta", color: null };
+  const p = c.padre && vivo(carpetas[c.padre]) ? carpetas[c.padre].n + " › " : "";
+  return { nombre: p + c.n, color: COLORES[c.c] };
+}
+async function abrirBuscador() {
+  $("v-lista").hidden = true; $("v-editor").hidden = true; $("btn-mas").hidden = true;
+  $("v-buscar").hidden = false;
+  $("titulo-barra").textContent = "Buscar";
+  $("buscar-info").textContent = "Escribe al menos 2 letras.";
+  $("buscar-texto").focus();
+  await cargarTextos();
+  buscarApuntes();
+}
+function marcar(texto, q) {
+  // resalta la coincidencia sin importar tildes ni mayúsculas
+  const n = normal(texto), i = n.indexOf(q);
+  if (i < 0) return esc(texto);
+  return esc(texto.slice(0, i)) + "<mark>" + esc(texto.slice(i, i + q.length)) + "</mark>" + esc(texto.slice(i + q.length));
+}
+function buscarApuntes() {
+  const q = normal($("buscar-texto").value.trim());
+  const res = $("buscar-res");
+  res.innerHTML = "";
+  if (q.length < 2 || !textos) { $("buscar-info").textContent = "Escribe al menos 2 letras."; return; }
+  const hallados = [];
+  Object.entries(indice).forEach(([id, a]) => {
+    if (!vivo(a)) return;
+    const enTitulo = normal(a.ti).includes(q);
+    const t = textos[id] || "";
+    const i = normal(t).indexOf(q);
+    if (enTitulo || i >= 0) hallados.push({ id, a, enTitulo, i, t });
+  });
+  // primero los que coinciden en el título, después los más recientes
+  hallados.sort((x, y) => (y.enTitulo - x.enTitulo) || (y.a.t - x.a.t));
+  $("buscar-info").textContent = hallados.length ? `${hallados.length} apunte${hallados.length > 1 ? "s" : ""}` : "No encontré apuntes con eso.";
+  hallados.slice(0, 80).forEach(({ id, a, i, t }) => {
+    const b = document.createElement("button");
+    b.className = "res-ap";
+    const r = rutaDe(a.ca);
+    let frag = "";
+    if (i >= 0) {
+      const ini = Math.max(0, i - 50), fin = Math.min(t.length, i + q.length + 80);
+      frag = (ini > 0 ? "…" : "") + marcar(t.slice(ini, fin), q) + (fin < t.length ? "…" : "");
+    }
+    b.innerHTML = `<div class="ruta">${r.color ? `<span class="punto" style="background:${r.color}"></span>` : ""}<span>${esc(r.nombre)}</span></div><b>${marcar(a.ti || "Sin título", q)}</b>` + (frag ? `<div class="frag">${frag}</div>` : "");
+    b.addEventListener("click", () => ir({ a: id }));
+    res.appendChild(b);
+  });
+}
+let tBuscar;
+$("buscar-texto").addEventListener("input", () => { clearTimeout(tBuscar); tBuscar = setTimeout(buscarApuntes, 200); });
+$("btn-buscar").addEventListener("click", () => { if (!ruta().b) location.hash = "#buscar"; });
 
 // ---------- Carpetas ----------
 let hojaC = null;

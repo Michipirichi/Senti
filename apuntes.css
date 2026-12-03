@@ -115,3 +115,15 @@
 .acceso-planes b { display: block; font-size: 1rem; }
 .acceso-planes small { display: block; font-size: .82rem; opacity: .75; margin-top: 1px; }
 .acceso-planes .flecha { margin-left: auto; width: 18px; height: 18px; opacity: .6; }
+
+/* Buscador */
+.campo-busqueda { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border-radius: 14px; background: var(--r-s2); margin: 4px 0 8px; }
+.campo-busqueda svg { width: 18px; height: 18px; color: var(--r-mu); flex: none; }
+.campo-busqueda input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 1rem; color: var(--r-tx); }
+.buscar-info-ap { font-size: .85rem; color: var(--r-mu); margin: 2px 4px 10px; }
+.res-ap { display: block; width: 100%; text-align: left; border: 0; background: var(--r-s2); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+.res-ap .ruta { display: flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 700; color: var(--r-mu); margin-bottom: 3px; }
+.res-ap .ruta .punto { width: 9px; height: 9px; border-radius: 50%; }
+.res-ap b { display: block; font-size: .98rem; }
+.res-ap .frag { font-size: .88rem; color: var(--r-mu); margin-top: 4px; line-height: 1.45; }
+.res-ap mark { background: color-mix(in srgb, var(--k3) 55%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }

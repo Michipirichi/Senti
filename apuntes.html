@@ -30,6 +30,9 @@
     </button>
     <div id="titulo-barra" class="barra-titulo"></div>
     <span id="estado-sync" class="estado-sync" title="Estado del respaldo"></span>
+    <button id="btn-buscar" class="ib" aria-label="Buscar en apuntes">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    </button>
     <a href="biblia.html" id="btn-biblia" class="ib" aria-label="Abrir la Biblia">
       <svg viewBox="0 0 24 24"><path d="M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M11 7v7M8.5 9.5h5"/></svg>
     </a>
@@ -40,6 +43,16 @@
 
   <!-- Lista: carpetas, series y apuntes -->
   <main id="v-lista" class="vista" hidden></main>
+
+  <!-- Buscador -->
+  <main id="v-buscar" class="vista" hidden>
+    <div class="campo-busqueda">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="buscar-texto" type="search" placeholder="Buscar en títulos y apuntes" autocomplete="off" enterkeyhint="search">
+    </div>
+    <p id="buscar-info" class="buscar-info-ap"></p>
+    <div id="buscar-res"></div>
+  </main>
 
   <!-- Editor de un apunte -->
   <main id="v-editor" class="vista vista-editor" hidden>
