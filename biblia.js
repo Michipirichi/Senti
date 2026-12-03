@@ -847,13 +847,10 @@ function leerAjustes() {
   catch (e) { return { tam: 18, modo: "claro" }; }
 }
 function aplicarAjustes(a) {
-  document.documentElement.style.setProperty("--r-tam", a.tam + "px");
-  if (a.modo === "oscuro") document.documentElement.setAttribute("data-modo", "oscuro");
-  else document.documentElement.removeAttribute("data-modo");
-  document.querySelector('meta[name="theme-color"]').content = a.modo === "oscuro" ? "#34303d" : "#fff5f7";
+  try { localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(a)); } catch (e) {}
+  MiTema.aplicar();   // claro, oscuro o según el sistema (tema.js)
   $("tam").value = a.tam;
   document.querySelectorAll(".modo").forEach(b => b.classList.toggle("activo", b.dataset.modo === a.modo));
-  try { localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(a)); } catch (e) {}
 }
 let ajustes = leerAjustes();
 aplicarAjustes(ajustes);

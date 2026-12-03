@@ -51,6 +51,7 @@ function runsHTML(r) {
   return (r || []).map(([x, fl]) => {
     let h = esc(x);
     fl = fl || "";
+    if (fl.includes("t")) return `<span class="min" contenteditable="false">${h}</span>`;
     if (fl.includes("f")) h = `<span class="fuc">${h}</span>`;
     if (fl.includes("i")) h = `<i>${h}</i>`;
     if (fl.includes("b")) h = `<b>${h}</b>`;
@@ -97,10 +98,15 @@ function agregarRuns(nodo, r, esTitulo) {
       empujar(n.nodeValue.replace(/ /g, " "), fl);
     } else if (n.nodeType === 1) {
       if (n.tagName === "BR") { empujar("\n", ""); return; }
+      if (n.classList && n.classList.contains("min")) {   // marca de minuto del video
+        r.push([n.textContent, "t"]);
+        return;
+      }
       n.childNodes.forEach(recorrer);
     }
   };
-  if (nodo.nodeType === 3) recorrer(nodo); else nodo.childNodes.forEach(recorrer);
+  // los bloques (párrafos, títulos, ítems) se recorren por dentro; lo demás (negrita, marcas de minuto…) entero
+  if (nodo.nodeType === 1 && BLOQUE.has(nodo.tagName)) nodo.childNodes.forEach(recorrer); else recorrer(nodo);
 }
 function htmlABloques(raiz) {
   colorFucsia = rgbFucsia();
@@ -527,6 +533,7 @@ async function abrirEditor(id) {
   pintarEditorDesde(c ? c.b : []);
   editorSucio = false;
   actualizarHojaApunte();
+  pintarVideo(a);
   if (a.nuevo) { delete a.nuevo; guardarTodo(); $("ed-titulo").focus(); }
 }
 function pintarEditorDesde(b) {
@@ -552,6 +559,7 @@ async function cerrarEditor() {
   await guardarEditor();
   const id = abierto;
   abierto = null;
+  quitarReproductor();
   const a = indice[id];
   // un apunte sin título y sin texto no se guarda
   if (a && !a.ti && !a.res && !a.doc) { delete indice[id]; delete pendientes[id]; guardarTodo(); }
@@ -574,6 +582,103 @@ $("ed-titulo").addEventListener("input", () => {
   programarSync();
 });
 $("ed-titulo").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("ed-texto").focus(); } });
+
+// ---------- Video del apunte ----------
+function idYouTube(url) {
+  const m = String(url || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/);
+  return m ? m[1] : null;
+}
+const aSegundos = (txt) => txt.split(":").map(Number).reduce((s, n) => s * 60 + n, 0);
+function aTexto(seg) {
+  seg = Math.max(0, Math.floor(seg));
+  const h = Math.floor(seg / 3600), m = Math.floor(seg / 60) % 60, s = seg % 60;
+  const dos = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${dos(m)}:${dos(s)}` : `${m}:${dos(s)}`;
+}
+let reproductor = null, videoActual = null, apiYT = null;
+function cargarApiYouTube() {
+  if (apiYT) return apiYT;
+  apiYT = new Promise((ok) => {
+    if (window.YT && window.YT.Player) return ok();
+    window.onYouTubeIframeAPIReady = () => ok();
+    const sc = document.createElement("script");
+    sc.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(sc);
+  });
+  return apiYT;
+}
+function quitarReproductor() {
+  try { if (reproductor && reproductor.destroy) reproductor.destroy(); } catch (e) {}
+  reproductor = null; videoActual = null;
+  $("video-marco").innerHTML = '<div id="reproductor"></div>';
+}
+async function pintarVideo(a) {
+  const url = (a && a.v) || "";
+  const id = idYouTube(url);
+  $("btn-agregar-video").hidden = !!url;
+  $("ed-video").hidden = !url;
+  document.querySelector('[data-cmd="minuto"]').hidden = !id;
+  if (!url) { quitarReproductor(); return; }
+  $("video-enlace").href = url;
+  $("video-enlace").textContent = id ? "Abrir en YouTube ›" : "Abrir video ›";
+  $("video-marco").hidden = !id || $("video-plegar").getAttribute("aria-expanded") === "false";
+  if (!id) { quitarReproductor(); return; }
+  if (videoActual === id && reproductor) return;
+  quitarReproductor();
+  videoActual = id;
+  await cargarApiYouTube();
+  if (videoActual !== id) return;
+  reproductor = new YT.Player("reproductor", {
+    videoId: id,
+    playerVars: { playsinline: 1, rel: 0, modestbranding: 1 }
+  });
+}
+$("video-plegar").addEventListener("click", () => {
+  const abierto = $("video-plegar").getAttribute("aria-expanded") !== "false";
+  $("video-plegar").setAttribute("aria-expanded", String(!abierto));
+  $("video-marco").hidden = abierto;
+});
+$("btn-agregar-video").addEventListener("click", () => {
+  actualizarHojaApunte();
+  $("velo").hidden = false; $("hoja-apunte").hidden = false;
+  setTimeout(() => $("ha-video").focus(), 60);
+});
+// tocar una marca de minuto lleva el video a ese momento
+$("ed-texto").addEventListener("click", (e) => {
+  const m = e.target.closest(".min");
+  if (!m) return;
+  e.preventDefault();
+  const seg = aSegundos(m.textContent.trim());
+  if (!reproductor || !reproductor.seekTo) { aviso("Este apunte no tiene un video de YouTube"); return; }
+  if ($("video-marco").hidden) $("video-plegar").click();
+  reproductor.seekTo(seg, true);
+  reproductor.playVideo();
+  const r = $("ed-video").getBoundingClientRect();
+  if (r.bottom < 70 || r.top > innerHeight) $("ed-video").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+function insertarMinuto() {
+  if (!reproductor || !reproductor.getCurrentTime) { aviso("El video todavía está cargando"); return; }
+  const txt = aTexto(reproductor.getCurrentTime());
+  const ed = $("ed-texto");
+  const sel = getSelection();
+  let r = sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0) : null;
+  if (!r) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
+  r.deleteContents();
+  const chip = document.createElement("span");
+  chip.className = "min";
+  chip.contentEditable = "false";
+  chip.textContent = txt;
+  const espacio = document.createTextNode("\u00a0");
+  r.insertNode(espacio);
+  r.insertNode(chip);
+  // el cursor queda justo después de la marca, para seguir escribiendo
+  const despues = document.createRange();
+  despues.setStart(espacio, 1);
+  despues.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(despues);
+  ed.focus();
+}
 
 // ---------- Deshacer y rehacer ----------
 // Se guardan "fotos" del texto (con la posición del cursor) mientras escribes y antes de cada formato.
@@ -644,6 +749,7 @@ function comando(cmd) {
   if (cmd === "rehacer") return moverHistorial(1);
   $("ed-texto").focus();
   tomarFoto();
+  if (cmd === "minuto") { insertarMinuto(); editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 700); tomarFoto(); return; }
   if (cmd === "fucsia") {
     const fuc = getComputedStyle(document.documentElement).getPropertyValue("--fucsia").trim();
     const actual = document.queryCommandValue("foreColor");
@@ -703,12 +809,25 @@ function actualizarHojaApunte() {
     if (c.tipo === "carpeta") hijosDe(id).forEach(([id2, s]) => opt(id2, "    ▸ " + s.n));
   });
   sel.value = a.ca || "";
+  if (document.activeElement !== $("ha-video")) $("ha-video").value = a.v || "";
   const doc = $("ha-doc");
   doc.hidden = !a.doc;
   if (a.doc) doc.href = `https://docs.google.com/document/d/${a.doc}/edit` + (a.tab ? `?tab=${encodeURIComponent(a.tab)}` : "");
 }
 $("btn-mas").addEventListener("click", () => { actualizarHojaApunte(); $("velo").hidden = false; $("hoja-apunte").hidden = false; });
 $("ha-cerrar").addEventListener("click", cerrarHojas);
+$("ha-video").addEventListener("change", () => {
+  const a = indice[abierto];
+  if (!a) return;
+  const v = $("ha-video").value.trim();
+  if (v && !/^https?:\/\//i.test(v)) { aviso("Pega el link completo, que empiece con https://"); return; }
+  a.v = v;
+  a.t = ahoraT(a);
+  guardarTodo();
+  programarSync(800);
+  pintarVideo(a);
+  if (v) aviso(idYouTube(v) ? "Video agregado" : "Link guardado (no es de YouTube, así que no se puede reproducir aquí)");
+});
 $("ha-carpeta").addEventListener("change", () => {
   const a = indice[abierto];
   if (!a) return;

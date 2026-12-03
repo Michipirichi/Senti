@@ -16,7 +16,7 @@
  *    en carpetas, y trae a la app lo que edites directamente en Docs.
  */
 
-const VERSION_API = 7;
+const VERSION_API = 8;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -463,6 +463,7 @@ function comentarioDrive_(metodo, docId, comId, cuerpo) {
  *      - "docs":     un Doc por apunte, con el título del apunte arriba (estilo Título)
  *    Los apuntes sin carpeta van como Docs separados.
  *    Formatos que se conservan: títulos, listas, negrita, cursiva y fucsia.
+ *    Las marcas de minuto del video quedan como enlaces a YouTube en ese segundo.
  *    Las pestañas usan el servicio avanzado "Google Docs API" (hay que activarlo una vez).
  * ===================================================================== */
 const COLUMNAS_CARPETAS = ['Id', 'Nombre', 'Color', 'Tipo', 'Dentro de', 'Orden', 'Carpeta Drive', 'Actualizado', 'Borrado',
@@ -644,12 +645,12 @@ function sincronizarApuntes_(d) {
           a.tab = libre || crearPestana_(a.doc, a.ti);
           if (libre) renombrarPestana_(a.doc, a.tab, a.ti);
           const doc2 = DocumentApp.openById(a.doc);
-          escribirBloques_(cuerpoDe_(doc2, a.tab), bloques, null);
+          escribirBloques_(cuerpoDe_(doc2, a.tab), bloques, null, a.v);
           doc2.saveAndClose();
         } else {
           const doc = DocumentApp.create(a.ti);
           a.doc = doc.getId(); a.tab = '';
-          escribirBloques_(doc.getBody(), bloques, a.ti);
+          escribirBloques_(doc.getBody(), bloques, a.ti, a.v);
           doc.saveAndClose();
           DriveApp.getFileById(a.doc).moveTo(carpetaDrive(a.ca));
         }
@@ -659,9 +660,10 @@ function sincronizarApuntes_(d) {
       } else if (a.tab) {
         // en su pestaña: título y contenido
         if (prev && prev.ti !== a.ti) renombrarPestana_(a.doc, a.tab, a.ti);
+        if (!bloques && prev && prev.v !== a.v) { try { bloques = leerActual(a).b; } catch (e) {} }
         if (bloques) {
           const doc = DocumentApp.openById(a.doc);
-          escribirBloques_(cuerpoDe_(doc, a.tab), bloques, null);
+          escribirBloques_(cuerpoDe_(doc, a.tab), bloques, null, a.v);
           doc.saveAndClose();
           a.huella = huella_(bloques);
         }
@@ -670,10 +672,10 @@ function sincronizarApuntes_(d) {
         const archivo = DriveApp.getFileById(a.doc);
         if (archivo.getName() !== a.ti) archivo.setName(a.ti);
         if (prev && prev.ca !== a.ca) archivo.moveTo(carpetaDrive(a.ca));
-        if (bloques || (prev && prev.ti !== a.ti)) {
+        if (bloques || (prev && (prev.ti !== a.ti || prev.v !== a.v))) {
           const doc = DocumentApp.openById(a.doc);
           if (!bloques) bloques = leerBloques_(doc.getBody()).b;
-          escribirBloques_(doc.getBody(), bloques, a.ti);
+          escribirBloques_(doc.getBody(), bloques, a.ti, a.v);
           doc.saveAndClose();
           a.huella = huella_(bloques);
         }
@@ -764,7 +766,8 @@ function sincronizarApuntes_(d) {
  * Bloques: [{ t: 'p' | 'h' | 'ul' | 'ol', r: [[texto, 'bif']] }]
  * b = negrita, i = cursiva, f = fucsia. Si viene titulo, va arriba con estilo "Título".
  */
-function escribirBloques_(cuerpo, bloques, titulo) {
+function escribirBloques_(cuerpo, bloques, titulo, video) {
+  const idVideo = idYouTube_(video);
   cuerpo.clear();
   const H = DocumentApp.ParagraphHeading;
   let primero = true;
@@ -797,12 +800,21 @@ function escribirBloques_(cuerpo, bloques, titulo) {
       if (fl.indexOf('b') >= 0) tx.setBold(pos, fin, true);
       if (fl.indexOf('i') >= 0) tx.setItalic(pos, fin, true);
       if (fl.indexOf('f') >= 0) tx.setForegroundColor(pos, fin, FUCSIA);
+      if (fl.indexOf('t') >= 0 && idVideo) tx.setLinkUrl(pos, fin, 'https://youtu.be/' + idVideo + '?t=' + segundos_(x));   // marca de minuto
       pos = fin + 1;
     });
   });
   // si el apunte empieza con una lista, queda un párrafo vacío arriba: se quita
   const c0 = cuerpo.getChild(0);
   if (cuerpo.getNumChildren() > 1 && c0.getType() === DocumentApp.ElementType.PARAGRAPH && !c0.asParagraph().getText()) c0.removeFromParent();
+}
+
+function idYouTube_(url) {
+  const m = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/);
+  return m ? m[1] : null;
+}
+function segundos_(texto) {
+  return String(texto).trim().split(':').map(Number).reduce((s, n) => s * 60 + (n || 0), 0);
 }
 
 /** Devuelve { b: bloques, titulo } — el título es el primer párrafo con estilo "Título", si existe. */
@@ -834,7 +846,9 @@ function leerBloques_(cuerpo) {
         const fin = j + 1 < cortes.length ? cortes[j + 1] : texto.length;
         if (fin <= ini) return;
         const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
-        const fl = (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + (col === FUCSIA ? 'f' : '');
+        const enlace = String(tx.getLinkUrl(ini) || '');
+        const esMinuto = /youtu/.test(enlace) && /[?&]t=\d+/.test(enlace);
+        const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + (col === FUCSIA ? 'f' : '');
         const x = texto.slice(ini, fin);
         if (r.length && r[r.length - 1][1] === fl) r[r.length - 1][0] += x; else r.push([x, fl]);
       });

@@ -26,6 +26,7 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 | `editor.html` / `editor.css` / `editor.js` | Editor de planes (escritorio) |
 | `planes-comun.js` | División del Doc en mensajes y días |
 | `apuntes.html` / `apuntes.css` / `apuntes.js` | Apuntes: carpetas, series y editor |
+| `tema.js` | Modo claro, oscuro o según el sistema |
 | `frases.js` | Frases destacadas de los estudios |
 | `PENDIENTES.md` | Lista de pendientes e ideas |
 | `refs.js` | Lectura de citas bíblicas en español (Mr. 1:1-8; Is. 40:3) |

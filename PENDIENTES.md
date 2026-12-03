@@ -1,7 +1,6 @@
 # Pendientes de Mi Diario
 
 ## Próximos
-- [ ] Apuntes, etapa 2: video de YouTube dentro del apunte y botón ⏱ para marcar minutos que saltan en el video
 - [ ] Apuntes, etapa 3: citas colapsables (escribir la referencia → RV 1909, o pegar tu texto, p. ej. NTV, y colapsarlo)
 - [ ] Apuntes, etapa 4: importar notas de Samsung Notes (.docx subidos a una carpeta de Drive)
 - [ ] Libros de Drive: ver y abrir los libros en PDF de una carpeta de Drive
@@ -18,6 +17,8 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Apuntes, etapa 2: video de YouTube dentro del apunte y botón ⏱ para marcar minutos que saltan en el video (en Docs, enlaces al segundo exacto)
+- [x] Modo claro, oscuro o según el sistema (Biblia, planes y apuntes)
 - [x] Cada carpeta elige: un Doc con pestañas (una por apunte) o un Doc por apunte con su título arriba; al cambiar, se reorganiza solo
 - [x] Accesos directos a carpetas en el menú lateral, debajo de Apuntes («Prédicas»); se quitó «Notas» de Próximamente
 - [x] Buscador de apuntes (títulos y contenido, sin importar tildes)

@@ -16,13 +16,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="biblia.css">
   <link rel="stylesheet" href="planes.css">
-  <script>
-    try {
-      var a = JSON.parse(localStorage.getItem("miDiario.lector.ajustes")) || {};
-      if (a.modo === "oscuro") document.documentElement.setAttribute("data-modo", "oscuro");
-      if (a.tam) document.documentElement.style.setProperty("--r-tam", a.tam + "px");
-    } catch (e) {}
-  </script>
+  <script src="tema.js"></script>
 </head>
 <body>
   <header class="rbar">

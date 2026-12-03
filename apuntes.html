@@ -16,12 +16,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="biblia.css">
   <link rel="stylesheet" href="apuntes.css">
-  <script>
-    try {
-      var a = JSON.parse(localStorage.getItem("miDiario.lector.ajustes")) || {};
-      if (a.modo === "oscuro") document.documentElement.setAttribute("data-modo", "oscuro");
-    } catch (e) {}
-  </script>
+  <script src="tema.js"></script>
 </head>
 <body>
   <header class="rbar">
@@ -58,6 +53,18 @@
   <main id="v-editor" class="vista vista-editor" hidden>
     <p id="ed-ruta" class="ed-ruta"></p>
     <input id="ed-titulo" class="ed-titulo" type="text" maxlength="120" placeholder="Título del apunte">
+    <button id="btn-agregar-video" class="btn-video" hidden>
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Agregar video
+    </button>
+    <section id="ed-video" class="ed-video" hidden>
+      <div class="video-cab">
+        <button id="video-plegar" class="video-plegar" aria-expanded="true">
+          <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span>Video</span>
+        </button>
+        <a id="video-enlace" target="_blank" rel="noopener">Abrir en YouTube ›</a>
+      </div>
+      <div id="video-marco" class="video-marco"><div id="reproductor"></div></div>
+    </section>
     <div class="barra-formato" role="toolbar" aria-label="Formato">
       <button data-cmd="deshacer" aria-label="Deshacer" disabled>
         <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
@@ -73,6 +80,9 @@
       <button data-cmd="titulo" aria-label="Título">T</button>
       <button data-cmd="insertUnorderedList" aria-label="Lista con viñetas">
         <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
+      </button>
+      <button data-cmd="minuto" aria-label="Marcar el minuto del video" class="b-minuto" hidden>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
       </button>
       <button data-cmd="insertOrderedList" aria-label="Lista numerada">
         <svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5h1.5v3M4 8h3M4 11.5h2.5L4 15h3"/></svg>
@@ -113,6 +123,9 @@
     <p class="hoja-titulo">Opciones</p>
     <label class="etq">Carpeta
       <select id="ha-carpeta" class="campo-texto"></select>
+    </label>
+    <label class="etq">Video (link de YouTube u otro sitio)
+      <input id="ha-video" class="campo-texto" type="url" inputmode="url" placeholder="https://youtu.be/…">
     </label>
     <a id="ha-doc" class="enlace-doc" target="_blank" rel="noopener" hidden>Abrir en Google Docs ›</a>
     <div class="acciones">
