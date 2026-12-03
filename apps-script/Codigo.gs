@@ -800,7 +800,7 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
       if (fl.indexOf('b') >= 0) tx.setBold(pos, fin, true);
       if (fl.indexOf('i') >= 0) tx.setItalic(pos, fin, true);
       if (fl.indexOf('f') >= 0) tx.setForegroundColor(pos, fin, FUCSIA);
-      if (fl.indexOf('t') >= 0 && idVideo) tx.setLinkUrl(pos, fin, 'https://youtu.be/' + idVideo + '?t=' + segundos_(x));   // marca de minuto
+      if (fl.indexOf('t') >= 0 && video) tx.setLinkUrl(pos, fin, enlaceMinuto_(video, idVideo, segundos_(x)));   // marca de minuto
       pos = fin + 1;
     });
   });
@@ -812,6 +812,11 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
 function idYouTube_(url) {
   const m = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/);
   return m ? m[1] : null;
+}
+// YouTube abre en ese segundo; en Drive y Facebook el enlace abre el video (el minuto queda anotado en el enlace)
+function enlaceMinuto_(video, idYT, seg) {
+  if (idYT) return 'https://youtu.be/' + idYT + '?t=' + seg;
+  return String(video).replace(/#.*$/, '') + '#t=' + seg;
 }
 function segundos_(texto) {
   return String(texto).trim().split(':').map(Number).reduce((s, n) => s * 60 + (n || 0), 0);
@@ -847,7 +852,7 @@ function leerBloques_(cuerpo) {
         if (fin <= ini) return;
         const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
         const enlace = String(tx.getLinkUrl(ini) || '');
-        const esMinuto = /youtu/.test(enlace) && /[?&]t=\d+/.test(enlace);
+        const esMinuto = /(youtu|facebook\.com|fb\.watch|drive\.google)/.test(enlace) && /[?&#]t=\d+/.test(enlace);
         const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + (col === FUCSIA ? 'f' : '');
         const x = texto.slice(ini, fin);
         if (r.length && r[r.length - 1][1] === fl) r[r.length - 1][0] += x; else r.push([x, fl]);

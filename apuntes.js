@@ -595,7 +595,21 @@ function aTexto(seg) {
   const dos = (n) => String(n).padStart(2, "0");
   return h ? `${h}:${dos(m)}:${dos(s)}` : `${m}:${dos(s)}`;
 }
-let reproductor = null, videoActual = null, apiYT = null;
+// Tipos de video: YouTube y Facebook (con minuto automático y salto), Drive (minuto escrito a mano)
+function idDrive(url) {
+  const m = String(url || "").match(/drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=)([\w-]{20,})/);
+  return m ? m[1] : null;
+}
+const esFacebook = (url) => /(^|\.)(facebook\.com|fb\.watch)\//i.test(String(url || "").replace(/^https?:\/\//, ""));
+function tipoVideo(url) {
+  if (idYouTube(url)) return "youtube";
+  if (idDrive(url)) return "drive";
+  if (esFacebook(url)) return "facebook";
+  return url ? "otro" : null;
+}
+
+// reproductor = { tipo, tiempo(): segundos o null, ir(seg), quitar() }
+let reproductor = null, videoActual = null, apiYT = null, apiFB = null;
 function cargarApiYouTube() {
   if (apiYT) return apiYT;
   apiYT = new Promise((ok) => {
@@ -607,31 +621,74 @@ function cargarApiYouTube() {
   });
   return apiYT;
 }
+function cargarApiFacebook() {
+  if (apiFB) return apiFB;
+  apiFB = new Promise((ok) => {
+    if (window.FB) return ok();
+    window.fbAsyncInit = () => { FB.init({ xfbml: false, version: "v19.0" }); ok(); };
+    const sc = document.createElement("script");
+    sc.src = "https://connect.facebook.net/es_LA/sdk.js";
+    sc.async = true;
+    document.head.appendChild(sc);
+  });
+  return apiFB;
+}
 function quitarReproductor() {
-  try { if (reproductor && reproductor.destroy) reproductor.destroy(); } catch (e) {}
+  try { if (reproductor && reproductor.quitar) reproductor.quitar(); } catch (e) {}
   reproductor = null; videoActual = null;
+  $("video-marco").className = "video-marco";
   $("video-marco").innerHTML = '<div id="reproductor"></div>';
 }
 async function pintarVideo(a) {
   const url = (a && a.v) || "";
-  const id = idYouTube(url);
+  const tipo = tipoVideo(url);
   $("btn-agregar-video").hidden = !!url;
   $("ed-video").hidden = !url;
-  document.querySelector('[data-cmd="minuto"]').hidden = !id;
+  document.querySelector('[data-cmd="minuto"]').hidden = !(tipo === "youtube" || tipo === "facebook" || tipo === "drive");
   if (!url) { quitarReproductor(); return; }
   $("video-enlace").href = url;
-  $("video-enlace").textContent = id ? "Abrir en YouTube ›" : "Abrir video ›";
-  $("video-marco").hidden = !id || $("video-plegar").getAttribute("aria-expanded") === "false";
-  if (!id) { quitarReproductor(); return; }
-  if (videoActual === id && reproductor) return;
+  $("video-enlace").textContent = { youtube: "Abrir en YouTube ›", drive: "Abrir en Drive ›", facebook: "Abrir en Facebook ›" }[tipo] || "Abrir video ›";
+  $("video-marco").hidden = tipo === "otro" || $("video-plegar").getAttribute("aria-expanded") === "false";
+  if (tipo === "otro") { quitarReproductor(); return; }
+  if (videoActual === url && reproductor) return;
   quitarReproductor();
-  videoActual = id;
-  await cargarApiYouTube();
-  if (videoActual !== id) return;
-  reproductor = new YT.Player("reproductor", {
-    videoId: id,
-    playerVars: { playsinline: 1, rel: 0, modestbranding: 1 }
-  });
+  videoActual = url;
+
+  if (tipo === "youtube") {
+    await cargarApiYouTube();
+    if (videoActual !== url) return;
+    const yt = new YT.Player("reproductor", { videoId: idYouTube(url), playerVars: { playsinline: 1, rel: 0, modestbranding: 1 } });
+    reproductor = {
+      tipo,
+      tiempo: () => (yt.getCurrentTime ? yt.getCurrentTime() : null),
+      ir: (seg) => { yt.seekTo(seg, true); yt.playVideo(); },
+      quitar: () => yt.destroy && yt.destroy()
+    };
+  } else if (tipo === "drive") {
+    // el reproductor de Drive no deja leer ni cambiar el minuto: solo se muestra
+    $("video-marco").innerHTML = `<iframe src="https://drive.google.com/file/d/${idDrive(url)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    reproductor = { tipo, tiempo: () => null, ir: null, quitar: () => {} };
+  } else if (tipo === "facebook") {
+    $("video-marco").classList.add("facebook");
+    const caja = document.createElement("div");
+    caja.className = "fb-video";
+    caja.dataset.href = url;
+    caja.dataset.allowfullscreen = "true";
+    caja.dataset.width = String(Math.round($("video-marco").clientWidth || 340));
+    $("video-marco").innerHTML = "";
+    $("video-marco").appendChild(caja);
+    reproductor = { tipo, tiempo: () => null, ir: null, quitar: () => {} };
+    await cargarApiFacebook();
+    if (videoActual !== url) return;
+    const listo = (msg) => {
+      if (msg.type !== "video" || videoActual !== url) return;
+      const fb = msg.instance;
+      reproductor = { tipo, tiempo: () => fb.getCurrentPosition(), ir: (seg) => { fb.seek(seg); fb.play(); }, quitar: () => {} };
+      FB.Event.unsubscribe("xfbml.ready", listo);
+    };
+    FB.Event.subscribe("xfbml.ready", listo);
+    FB.XFBML.parse($("video-marco"));
+  }
 }
 $("video-plegar").addEventListener("click", () => {
   const abierto = $("video-plegar").getAttribute("aria-expanded") !== "false";
@@ -649,16 +706,32 @@ $("ed-texto").addEventListener("click", (e) => {
   if (!m) return;
   e.preventDefault();
   const seg = aSegundos(m.textContent.trim());
-  if (!reproductor || !reproductor.seekTo) { aviso("Este apunte no tiene un video de YouTube"); return; }
+  if (!reproductor) { aviso("Este apunte no tiene un video"); return; }
+  if (!reproductor.ir) {
+    aviso(reproductor.tipo === "drive" ? "Los videos de Drive no permiten saltar al minuto; la marca queda como referencia" : "El video todavía está cargando");
+    return;
+  }
   if ($("video-marco").hidden) $("video-plegar").click();
-  reproductor.seekTo(seg, true);
-  reproductor.playVideo();
+  reproductor.ir(seg);
   const r = $("ed-video").getBoundingClientRect();
   if (r.bottom < 70 || r.top > innerHeight) $("ed-video").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 function insertarMinuto() {
-  if (!reproductor || !reproductor.getCurrentTime) { aviso("El video todavía está cargando"); return; }
-  const txt = aTexto(reproductor.getCurrentTime());
+  if (!reproductor) { aviso("El video todavía está cargando"); return; }
+  // guarda dónde estaba el cursor (al escribir el minuto a mano el foco se va)
+  const selAntes = getSelection();
+  const rangoAntes = selAntes.rangeCount && $("ed-texto").contains(selAntes.anchorNode) ? selAntes.getRangeAt(0).cloneRange() : null;
+  let seg = reproductor.tiempo();
+  if (seg == null) {
+    if (reproductor.tipo !== "drive") { aviso("El video todavía está cargando"); return; }
+    const resp = prompt("¿En qué minuto vas? (por ejemplo 12:34)");
+    if (resp == null) return;
+    const limpio = resp.trim().replace(/[.,]/g, ":");
+    if (!/^\d{1,3}(:\d{1,2}){0,2}$/.test(limpio)) { aviso("Escribe el minuto así: 12:34"); return; }
+    seg = limpio.includes(":") ? aSegundos(limpio) : Number(limpio) * 60;
+    if (rangoAntes) { const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(rangoAntes); }
+  }
+  const txt = aTexto(seg);
   const ed = $("ed-texto");
   const sel = getSelection();
   let r = sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0) : null;
@@ -826,7 +899,8 @@ $("ha-video").addEventListener("change", () => {
   guardarTodo();
   programarSync(800);
   pintarVideo(a);
-  if (v) aviso(idYouTube(v) ? "Video agregado" : "Link guardado (no es de YouTube, así que no se puede reproducir aquí)");
+  if (v) aviso({ youtube: "Video agregado", facebook: "Video de Facebook agregado", drive: "Video de Drive agregado (el minuto se escribe a mano)" }[tipoVideo(v)]
+    || "Link guardado (este sitio no se puede reproducir aquí)");
 });
 $("ha-carpeta").addEventListener("change", () => {
   const a = indice[abierto];
