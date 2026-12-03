@@ -105,3 +105,13 @@
 .estudio .fr { cursor: pointer; border-radius: 4px; transition: background .25s ease; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .estudio .fr.marcada { background: color-mix(in srgb, var(--m3) var(--m-fuerza), transparent); }
 .estudio .fr.destello { background: var(--r-hl); }
+.estudio .fr.elegida { text-decoration: underline dotted var(--r-acc) 2px; text-underline-offset: 5px; }
+.estudio .globo { font-size: .8em; }
+.estudio .comentario { font-size: .78em; }
+#panel-frase .hoja-titulo { text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--r-tx); }
+#frase-nota {
+  width: 100%; border: 1.5px solid var(--r-s1); border-radius: 12px;
+  background: var(--r-bg); color: var(--r-tx);
+  font: inherit; font-size: 1rem; padding: 10px 12px; resize: none; outline: none;
+}
+#frase-nota:focus { border-color: var(--r-sel); }

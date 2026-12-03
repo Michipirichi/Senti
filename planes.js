@@ -344,25 +344,34 @@ async function pintarDia(plan, diaId, tab, fraseBuscada) {
       d.bloques.forEach(([nivel, t], bi) => {
         const e = document.createElement(nivel === 2 ? "h2" : nivel === 3 ? "h3" : "p");
         if (nivel !== 0) { e.textContent = t; art.appendChild(e); return; }
-        // cada frase se puede tocar para destacarla
-        Frases.dividir(t).forEach((frase, fi) => {
+        // cada frase se puede tocar para destacarla y comentarla
+        const partes = Frases.dividir(t);
+        reubicarFrases(`${plan.id}|${d.id}|${bi}|`, partes);
+        partes.forEach((frase, fi) => {
           const sp = document.createElement("span");
           sp.className = "fr";
           sp.dataset.k = `${plan.id}|${d.id}|${bi}|${fi}`;
-          if (Frases.viva(sp.dataset.k)) sp.classList.add("marcada");
           sp.textContent = frase;
           e.appendChild(sp);
+          decorarFrase(sp);
         });
         art.appendChild(e);
       });
       art.addEventListener("click", (ev) => {
+        const globo = ev.target.closest(".globo");
+        if (globo) {
+          const com = globo.nextElementSibling;
+          com.hidden = !com.hidden;
+          globo.classList.toggle("abierto", !com.hidden);
+          return;
+        }
+        if (ev.target.closest(".comentario")) return;
         const sp = ev.target.closest(".fr");
         if (!sp || String(window.getSelection && window.getSelection()).length) return;
-        const marcada = Frases.alternar(sp.dataset.k, {
-          p: plan.id, pn: plan.nombre, d: d.id, dn: i + 1, dt: d.titulo, x: sp.textContent.trim()
+        abrirHojaFrase(sp, {
+          p: plan.id, pn: plan.nombre, d: d.id, dn: i + 1, dt: d.titulo, x: sp.textContent.trim(),
+          doc: (plan.origen && plan.origen.doc) || undefined
         });
-        sp.classList.toggle("marcada", marcada);
-        if (!avisoFrases) { aviso(marcada ? "Frase destacada · tócala otra vez para quitarla" : "Frase quitada"); avisoFrases = true; }
       });
       sec.appendChild(art);
       if (fraseBuscada) {
@@ -403,10 +412,100 @@ async function pintarDia(plan, diaId, tab, fraseBuscada) {
   await pintarTab();
   if (!irAFrase) window.scrollTo(0, 0);
 }
-let avisoFrases = false;
-Frases.alCambiar(() => {
-  document.querySelectorAll(".fr").forEach(sp => sp.classList.toggle("marcada", Frases.viva(sp.dataset.k)));
+// ---------- Frases: destacar y comentar ----------
+// Si cambió la forma de dividir un párrafo, mueve cada frase guardada a la frase que coincide con su texto
+function reubicarFrases(prefijo, partes) {
+  const textos = partes.map(x => x.trim());
+  Frases.lista().filter(f => f.k.startsWith(prefijo)).forEach(f => {
+    const fi = +f.k.slice(prefijo.length);
+    if (textos[fi] === (f.x || "").trim()) return;
+    let j = textos.indexOf((f.x || "").trim());
+    if (j < 0) j = textos.findIndex(x => x && (f.x || "").startsWith(x));
+    if (j >= 0 && j !== fi) { Frases.mover(f.k, prefijo + j); Frases.poner(prefijo + j, { x: textos[j] }); }
+    else if (j === fi) Frases.poner(f.k, { x: textos[j] });
+  });
+}
+const ICONO_GLOBO = '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z"/></svg>';
+
+// Pinta el destacado de una frase y, si tiene comentario, su globito y el comentario (cerrado)
+function decorarFrase(sp) {
+  const k = sp.dataset.k;
+  const f = Frases.obtener(k);
+  sp.classList.toggle("marcada", !!f);
+  let sig = sp.nextElementSibling;
+  const abierto = !!(sig && sig.classList.contains("globo") && sig.classList.contains("abierto"));
+  while (sig && (sig.classList.contains("globo") || sig.classList.contains("comentario")) && sig.dataset.de === k) {
+    const x = sig.nextElementSibling; sig.remove(); sig = x;
+  }
+  if (f && f.n) {
+    const g = document.createElement("button");
+    g.className = "globo" + (abierto ? " abierto" : "");
+    g.dataset.de = k;
+    g.setAttribute("aria-label", "Ver comentario");
+    g.innerHTML = ICONO_GLOBO;
+    const c = document.createElement("span");
+    c.className = "comentario";
+    c.dataset.de = k;
+    c.textContent = f.n;
+    c.hidden = !abierto;
+    sp.after(g, c);
+  }
+}
+
+let fraseSel = null;   // { sp, info }
+function abrirHojaFrase(sp, info) {
+  if (fraseSel && fraseSel.sp !== sp) guardarNotaFrase();
+  if (fraseSel) fraseSel.sp.classList.remove("elegida");
+  const k = sp.dataset.k;
+  if (!Frases.viva(k)) Frases.poner(k, info);       // tocar una frase la destaca
+  decorarFrase(sp);
+  fraseSel = { sp, info };
+  sp.classList.add("elegida");
+  const f = Frases.obtener(k) || {};
+  $("frase-ref").textContent = `Día ${info.dn} · ${info.dt}`;
+  $("frase-nota").value = f.n || "";
+  $("frase-nota").hidden = !f.n;
+  $("frase-cuenta").hidden = !f.n;
+  $("frase-cuenta").textContent = `${(f.n || "").length}/280`;
+  $("frase-comentar").textContent = f.n ? "Editar" : "Comentar";
+  $("panel-frase").hidden = false;
+  const tope = $("panel-frase").getBoundingClientRect().top;
+  const abajo = sp.getBoundingClientRect().bottom;
+  if (abajo > tope - 12) window.scrollBy({ top: abajo - tope + 40, behavior: "smooth" });
+}
+function guardarNotaFrase() {
+  if (!fraseSel) return;
+  const k = fraseSel.sp.dataset.k;
+  const f = Frases.obtener(k);
+  if (!f) return;
+  const nota = $("frase-nota").value.trim();
+  if (nota !== (f.n || "")) { Frases.poner(k, { n: nota || undefined }); decorarFrase(fraseSel.sp); }
+}
+function cerrarHojaFrase(guardar) {
+  if (!fraseSel) { $("panel-frase").hidden = true; return; }
+  if (guardar !== false) guardarNotaFrase();
+  fraseSel.sp.classList.remove("elegida");
+  fraseSel = null;
+  $("panel-frase").hidden = true;
+}
+$("frase-nota").addEventListener("input", () => { $("frase-cuenta").textContent = `${$("frase-nota").value.length}/280`; });
+$("frase-comentar").addEventListener("click", () => {
+  $("frase-nota").hidden = false; $("frase-cuenta").hidden = false; $("frase-nota").focus();
 });
+$("frase-quitar").addEventListener("click", () => {
+  if (!fraseSel) return;
+  const k = fraseSel.sp.dataset.k;
+  const f = Frases.obtener(k);
+  if (f && f.n && !confirm("Esta frase tiene un comentario. ¿Quitar el destacado y el comentario?")) return;
+  Frases.quitar(k);
+  const sp = fraseSel.sp;
+  cerrarHojaFrase(false);
+  decorarFrase(sp);
+});
+$("frase-listo").addEventListener("click", () => cerrarHojaFrase());
+window.addEventListener("hashchange", () => cerrarHojaFrase());
+
+Frases.alCambiar(() => document.querySelectorAll(".fr").forEach(decorarFrase));
 
 function tarjetaLectura(r) {
   const div = document.createElement("div");

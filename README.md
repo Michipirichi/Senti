@@ -43,4 +43,4 @@ Todo pasa por un solo proyecto de Apps Script (`apps-script/Codigo.gs`), impleme
 - Lee Google Docs con estilos de título (Título 1 = mensaje, Título 2 = título, Título 3 = subtítulo) para armar planes.
 - Los planes se crean como borrador; aparecen en el celular solo al publicarlos (antes se muestra el orden completo para confirmarlo).
 - Guarda los planes como archivos en *Mi Diario/Planes* (privados en Drive; el contenido de los estudios no pasa por este repositorio) y el avance en la pestaña *Progreso*.
-- Respalda las frases destacadas de los estudios en la pestaña *Frases*.
+- Respalda las frases destacadas de los estudios en la pestaña *Frases*, las destaca en el Doc de origen y publica sus comentarios en el panel de comentarios del Doc (con la frase citada).

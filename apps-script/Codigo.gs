@@ -10,10 +10,11 @@
  *  - Respalda y sincroniza los destacados y comentarios de la Biblia.
  *  - Lee tus Google Docs (títulos 1, 2 y 3) para armar planes de estudio.
  *  - Guarda los planes en la carpeta "Mi Diario/Planes" y tu avance en la hoja.
- *  - Respalda las frases que destacas en los estudios.
+ *  - Respalda las frases que destacas en los estudios, las destaca también
+ *    en tu Doc y pone tus comentarios en el panel de comentarios del Doc.
  */
 
-const VERSION_API = 4;
+const VERSION_API = 5;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -305,41 +306,150 @@ function sincronizarProgreso_(d) {
  *    Pestaña "Frases": una fila por frase destacada, con el estudio y el
  *    día al que pertenece. Gana el cambio más reciente.
  * ===================================================================== */
-const COLUMNAS_FRASES = ['Clave', 'Plan', 'Estudio', 'Día', 'Título del día', 'Frase', 'Actualizado', 'Borrado'];
+const COLUMNAS_FRASES = ['Clave', 'Plan', 'Estudio', 'Día', 'Título del día', 'Frase', 'Actualizado', 'Borrado',
+  'Comentario', 'Doc', 'Destacada en el Doc', 'Id comentario', 'Comentario en el Doc', 'Estado en el Doc'];
+const COLOR_DOC = '#ead5e8';   // Lilac Fizz suave, para que el texto se siga leyendo en Docs
 
 function sincronizarFrases_(d) {
   const hoja = abrirLibro_().getSheetByName('Frases');
-  const filas = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, COLUMNAS_FRASES.length).getValues() : [];
+  const n = COLUMNAS_FRASES.length;
+  const filas = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, n).getValues() : [];
   const actual = {};
   filas.forEach(f => {
-    const [k, p, pn, dn, dt, x, t, borrado] = f;
+    const [k, p, pn, dn, dt, x, t, borrado, com, doc, enDoc, comId, comDoc, estado] = f;
     if (!k) return;
-    const partes = String(k).split('|');
-    actual[k] = (borrado === true || borrado === 'TRUE')
-      ? { borrado: true, t: Number(t) || 0 }
-      : { p: String(p), pn: String(pn), d: partes[1], dn: Number(dn) || 0, dt: String(dt), x: String(x), t: Number(t) || 0 };
+    actual[k] = {
+      p: String(p), pn: String(pn), d: String(k).split('|')[1], dn: Number(dn) || 0, dt: String(dt), x: String(x),
+      t: Number(t) || 0, borrado: borrado === true || borrado === 'TRUE', n: String(com || ''),
+      doc: String(doc || ''), enDoc: enDoc === true || enDoc === 'TRUE', comId: String(comId || ''), comDoc: String(comDoc || ''),
+      estado: String(estado || '')
+    };
   });
+
+  // Mezcla: gana el cambio más reciente, pero se conserva lo que el script ya hizo en el Doc
   const delCelular = d.frases || {};
   Object.keys(delCelular).forEach(k => {
     const f = delCelular[k];
-    if (actual[k] && (f.t || 0) <= actual[k].t) return;
-    actual[k] = f.borrado ? { borrado: true, t: Number(f.t) || Date.now() }
-      : { p: String(f.p || ''), pn: String(f.pn || ''), d: String(f.d || ''), dn: Number(f.dn) || 0, dt: String(f.dt || ''), x: String(f.x || '').slice(0, 1500), t: Number(f.t) || Date.now() };
+    const prev = actual[k];
+    if (prev && (f.t || 0) <= prev.t) return;
+    const base = prev || {};
+    actual[k] = {
+      p: String(f.p || base.p || ''), pn: String(f.pn || base.pn || ''), d: String(f.d || base.d || ''),
+      dn: Number(f.dn || base.dn) || 0, dt: String(f.dt || base.dt || ''), x: String(f.x || base.x || '').slice(0, 1500),
+      doc: String(f.doc || base.doc || ''), t: Number(f.t) || Date.now(), borrado: !!f.borrado,
+      n: f.borrado ? '' : String(f.n || '').slice(0, 280),
+      enDoc: !!base.enDoc, comId: base.comId || '', comDoc: base.comDoc || '', estado: ''
+    };
   });
+
+  aplicarFrasesEnDocs_(actual);
+
+  // Borrados viejos ya aplicados en el Doc: se pueden olvidar
   const limite = Date.now() - 90 * 24 * 3600 * 1000;
-  Object.keys(actual).forEach(k => { if (actual[k].borrado && actual[k].t < limite) delete actual[k]; });
+  Object.keys(actual).forEach(k => {
+    const f = actual[k];
+    if (f.borrado && f.t < limite && !f.enDoc && !f.comId) delete actual[k];
+  });
 
   const claves = Object.keys(actual).sort((a, b) => {
     const A = actual[a], B = actual[b];
-    return String(A.pn || '').localeCompare(String(B.pn || '')) || (A.dn || 0) - (B.dn || 0) || a.localeCompare(b, undefined, { numeric: true });
+    return String(A.pn).localeCompare(String(B.pn)) || (A.dn - B.dn) || a.localeCompare(b, undefined, { numeric: true });
   });
   const nuevas = claves.map(k => {
     const f = actual[k];
-    return [k, f.p || '', f.pn || '', f.dn || '', f.dt || '', f.x || '', f.t || 0, !!f.borrado];
+    return [k, f.p, f.pn, f.dn || '', f.dt, f.borrado ? '' : f.x, f.t, f.borrado, f.n, f.doc, f.enDoc, f.comId, f.comDoc, f.estado];
   });
-  if (hoja.getLastRow() > 1) hoja.getRange(2, 1, hoja.getLastRow() - 1, COLUMNAS_FRASES.length).clearContent();
-  if (nuevas.length) hoja.getRange(2, 1, nuevas.length, COLUMNAS_FRASES.length).setValues(nuevas);
-  return { frases: actual };
+  if (hoja.getRange(1, n).getValue() !== COLUMNAS_FRASES[n - 1]) {
+    hoja.getRange(1, 1, 1, n).setValues([COLUMNAS_FRASES]).setFontWeight('bold').setBackground('#ffd3dd');
+  }
+  if (hoja.getLastRow() > 1) hoja.getRange(2, 1, hoja.getLastRow() - 1, n).clearContent();
+  if (nuevas.length) hoja.getRange(2, 1, nuevas.length, n).setValues(nuevas);
+
+  // Al celular solo le devuelvo lo que usa
+  const respuesta = {};
+  Object.keys(actual).forEach(k => {
+    const f = actual[k];
+    respuesta[k] = f.borrado ? { borrado: true, t: f.t }
+      : { p: f.p, pn: f.pn, d: f.d, dn: f.dn, dt: f.dt, x: f.x, n: f.n || undefined, doc: f.doc || undefined, t: f.t };
+  });
+  return { frases: respuesta };
+}
+
+/** Destaca o quita el destacado de cada frase en su Doc, y crea/edita/borra su comentario en el panel. */
+function aplicarFrasesEnDocs_(registros) {
+  const porDoc = {};
+  Object.keys(registros).forEach(k => {
+    const f = registros[k];
+    if (!f.doc) return;
+    const quiereMarca = !f.borrado;
+    const quiereCom = f.borrado ? '' : (f.n || '');
+    if (quiereMarca !== f.enDoc || quiereCom !== f.comDoc) (porDoc[f.doc] = porDoc[f.doc] || []).push(k);
+  });
+  Object.keys(porDoc).forEach(docId => {
+    let cuerpo = null;
+    try { cuerpo = DocumentApp.openById(docId).getBody(); }
+    catch (e) { porDoc[docId].forEach(k => { registros[k].estado = 'No pude abrir el Doc'; }); return; }
+    porDoc[docId].forEach(k => {
+      const f = registros[k];
+      try {
+        const quiereMarca = !f.borrado;
+        if (quiereMarca !== f.enDoc) {
+          const ok = f.x ? marcarEnDoc_(cuerpo, f.x, quiereMarca) : false;
+          if (ok || !quiereMarca) f.enDoc = quiereMarca;
+          if (!ok && quiereMarca) f.estado = 'No encontré la frase en el Doc';
+        }
+        const quiereCom = f.borrado ? '' : (f.n || '');
+        if (quiereCom !== f.comDoc) {
+          if (!quiereCom) {
+            if (f.comId) comentarioDrive_('DELETE', docId, f.comId);
+            f.comId = '';
+          } else if (f.comId) {
+            comentarioDrive_('PATCH', docId, f.comId, { content: textoComentario_(f) });
+          } else {
+            f.comId = comentarioDrive_('POST', docId, null, {
+              content: textoComentario_(f),
+              quotedFileContent: { mimeType: 'text/plain', value: f.x.slice(0, 500) }
+            }).id || '';
+          }
+          f.comDoc = quiereCom;
+        }
+      } catch (e) {
+        f.estado = String(e && e.message || e).slice(0, 200);
+      }
+    });
+  });
+}
+
+function marcarEnDoc_(cuerpo, frase, marcar) {
+  // findText usa expresiones regulares: se escapan los signos y los espacios aceptan cualquier espacio
+  const patron = t => t.trim().split(/\s+/).map(p => p.replace(/[\\^$.|?*+()[\]{}]/g, '\\$&')).join('\\s+');
+  let r = cuerpo.findText(patron(frase));
+  if (!r && frase.length > 160) r = cuerpo.findText(patron(frase.slice(0, 150).replace(/\s+\S*$/, '')));
+  if (!r) return false;
+  r.getElement().asText().setBackgroundColor(r.getStartOffset(), r.getEndOffsetInclusive(), marcar ? COLOR_DOC : null);
+  return true;
+}
+
+function textoComentario_(f) {
+  const cita = f.x.length > 160 ? f.x.slice(0, 157).replace(/\s+\S*$/, '') + '…' : f.x;
+  return '«' + cita + '»\n\n' + f.n + '\n\n— Día ' + f.dn + ' · ' + f.dt + ' (Mi Diario)';
+}
+
+function comentarioDrive_(metodo, docId, comId, cuerpo) {
+  const url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(docId) + '/comments' +
+    (comId ? '/' + encodeURIComponent(comId) : '') + '?fields=id';
+  const opciones = {
+    method: metodo.toLowerCase(),
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  };
+  if (cuerpo) { opciones.contentType = 'application/json'; opciones.payload = JSON.stringify(cuerpo); }
+  const r = UrlFetchApp.fetch(url, opciones);
+  const c = r.getResponseCode();
+  if (metodo === 'DELETE' && (c === 404 || c < 300)) return {};
+  if (c >= 300) throw new Error('Drive respondió ' + c + ': ' + r.getContentText().slice(0, 140));
+  const txt = r.getContentText();
+  return txt ? JSON.parse(txt) : {};
 }
 
 /* =====================================================================
@@ -372,7 +482,7 @@ function prepararHojas_(libro) {
   const hp = asegurarHoja_(libro, 'Planes', COLUMNAS_PLANES, [140, 260, 80, 60, 260, 140, 80]);
   if (hp.getRange(1, 7).getValue() !== 'Publicado') hp.getRange(1, 1, 1, COLUMNAS_PLANES.length).setValues([COLUMNAS_PLANES]).setFontWeight('bold').setBackground('#ffd3dd');
   asegurarHoja_(libro, 'Progreso', COLUMNAS_PROGRESO, [140, 200, 70, 140]);
-  asegurarHoja_(libro, 'Frases', COLUMNAS_FRASES, [200, 120, 180, 50, 200, 420, 120, 70]);
+  asegurarHoja_(libro, 'Frases', COLUMNAS_FRASES, [200, 120, 180, 50, 200, 420, 120, 70, 300, 140, 90, 140, 200, 200]);
   // borra la pestaña vacía que Google crea por defecto
   ['Hoja 1', 'Sheet1'].forEach(n => {
     const h = libro.getSheetByName(n);

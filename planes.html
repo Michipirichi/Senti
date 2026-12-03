@@ -63,6 +63,20 @@
     <section id="tab-tar" class="tab-cuerpo" hidden></section>
   </main>
 
+  <!-- Hoja al tocar una frase del estudio -->
+  <section id="panel-frase" class="hoja" hidden aria-label="Frase destacada">
+    <div class="hoja-asa"></div>
+    <p id="frase-ref" class="hoja-titulo"></p>
+    <p class="pista">Frase destacada. También queda destacada en tu Doc y, si la comentas, el comentario aparece en el panel de comentarios del Doc.</p>
+    <textarea id="frase-nota" rows="3" maxlength="280" placeholder="Comentario corto" hidden></textarea>
+    <p id="frase-cuenta" class="cuenta" hidden></p>
+    <div class="acciones">
+      <button id="frase-comentar">Comentar</button>
+      <button id="frase-quitar">Quitar</button>
+      <button id="frase-listo" class="principal">Listo</button>
+    </div>
+  </section>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>

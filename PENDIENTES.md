@@ -1,7 +1,7 @@
 # Pendientes de Mi Diario
 
 ## Próximos
-- [ ] Apuntes en Google Docs: reflexiones largas, un documento por estudio, que se abren desde la app
+- [ ] Apuntes en Google Docs (en conversación): reflexiones largas, que se abren desde la app
 - [ ] Libros de Drive: ver y abrir los libros en PDF de una carpeta de Drive
 - [ ] Finanzas (con Google Sheets)
 - [ ] Universidad
@@ -23,5 +23,7 @@
 - [x] Destacados con 4 colores (nombres editables), comentarios con globito, tramos de versículos seguidos y Mis destacados
 - [x] Script de Google: clave por dispositivo y respaldo de destacados en la hoja
 - [x] Acceso a los Planes de estudio desde la Biblia (tarjeta arriba de la lista de libros)
+- [x] Comentarios en frases del estudio; las frases destacadas se marcan en el Doc y los comentarios aparecen en su panel de comentarios (con la cita)
+- [x] Logo propio (pestaña del navegador, pantalla de inicio, ícono de la app y pantalla de entrada)
 - [x] Frases destacadas del estudio (Lilac Fizz) y pestaña «Estudios» en Mis destacados, por estudio y con el día anotado
 - [x] Planes de estudio: editor de escritorio que importa Google Docs (Título 1/2/3), borrador y publicación con revisión del orden, días con pestañas Lectura/Estudio/Tareas y avance respaldado

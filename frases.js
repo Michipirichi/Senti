@@ -1,6 +1,7 @@
 // ===== Mi Diario — frases destacadas de los estudios =====
 // Se usa en planes.html (para destacar) y en biblia.html (para la lista de Mis destacados).
-// Cada frase: { p: plan, pn: nombre del plan, d: día, dn: número del día, dt: título del día, x: texto, t: fecha }
+// Cada frase: { p: plan, pn: nombre del plan, d: día, dn: número del día, dt: título del día, x: texto,
+//               n: comentario (opcional), doc: id del Google Doc de origen, t: fecha }
 // Una frase quitada queda como { borrado: true, t } para que se quite también en los otros dispositivos.
 const Frases = (function () {
   const CLAVE = "miDiario.frases";
@@ -11,12 +12,28 @@ const Frases = (function () {
   function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) {} }
   const viva = (k) => !!(datos[k] && !datos[k].borrado);
 
-  function alternar(k, info) {
-    if (viva(k)) datos[k] = { borrado: true, t: Date.now() };
-    else datos[k] = Object.assign({}, info, { t: Date.now() });
+  const obtener = (k) => (viva(k) ? datos[k] : null);
+  // Crea la frase o le cambia datos (por ejemplo, el comentario)
+  function poner(k, info) {
+    datos[k] = Object.assign({}, viva(k) ? datos[k] : {}, info, { t: Date.now() });
+    if (!datos[k].n) delete datos[k].n;
     guardar();
     programar();
-    return viva(k);
+  }
+  function quitar(k) {
+    if (!viva(k)) return;
+    datos[k] = { borrado: true, t: Date.now() };
+    guardar();
+    programar();
+  }
+  // Cambia la clave de una frase (cuando la división en frases cambia), conservando sus datos
+  function mover(viejo, nuevo) {
+    if (!viva(viejo) || viva(nuevo)) return;
+    const info = Object.assign({}, datos[viejo]);
+    datos[viejo] = { borrado: true, t: Date.now() };
+    datos[nuevo] = Object.assign(info, { t: Date.now() + 1 });
+    guardar();
+    programar();
   }
   function lista() {
     return Object.keys(datos).filter(viva).map(k => Object.assign({ k }, datos[k]));
@@ -25,7 +42,14 @@ const Frases = (function () {
   // ---------- División en frases ----------
   // Corta después de . ! ? … cuando viene un espacio y luego mayúscula, comilla o fin.
   // No corta en abreviaturas cortas (Mr., Jn., v., cap., etc.) ni antes de números (Mr. 1:1).
-  const ABREV = /(^|[\s(«"“])(?:[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{0,3}|[a-záéíóúñ]{1,4}|\d+|[IVXLC]+)\.$/;
+  const ABREVIATURAS = new Set(["v", "vv", "vs", "cap", "caps", "cf", "comp", "p", "pp", "ej", "lit", "gr", "heb", "ver", "vol",
+    "sr", "sra", "srta", "dr", "dra", "núm", "no", "aprox", "ed", "trad", "ibid", "cit", "op", "art", "fig", "pág", "págs"]);
+  function esAbreviatura(antes) {
+    const m = antes.match(/([A-Za-zÁÉÍÓÚÑáéíóúñ]+)\.$/);
+    if (!m) return false;
+    const w = m[1];
+    return w.length === 1 || ABREVIATURAS.has(w.toLowerCase());   // una sola letra: iniciales como "J. N."
+  }
   function dividir(texto) {
     const partes = [];
     let inicio = 0;
@@ -37,7 +61,7 @@ const Frases = (function () {
       const sigue = texto.slice(fin, fin + 1);
       if (!sigue || /\d/.test(sigue)) continue;
       if (!/[A-ZÁÉÍÓÚÑ¿¡«"“(]/.test(sigue)) continue;
-      if (/\.$/.test(antes) && ABREV.test(antes)) continue;
+      if (/\.$/.test(antes) && esAbreviatura(antes)) continue;
       partes.push(texto.slice(inicio, fin));
       inicio = fin;
     }
@@ -78,5 +102,5 @@ const Frases = (function () {
     }
   }
 
-  return { viva, alternar, lista, dividir, sincronizar, programar, alCambiar: (f) => oyentes.push(f) };
+  return { viva, obtener, poner, quitar, mover, lista, dividir, sincronizar, programar, alCambiar: (f) => oyentes.push(f) };
 })();

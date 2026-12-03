@@ -596,6 +596,13 @@ function pintarFrases() {
       it.innerHTML = '<div class="dia-nota"></div><div class="txt"></div>';
       it.querySelector(".dia-nota").textContent = `Día ${f.dn} · ${f.dt}`;
       it.querySelector(".txt").textContent = f.x;
+      if (f.n) {
+        const com = document.createElement("div");
+        com.className = "com";
+        com.innerHTML = ICONO_GLOBO + "<span></span>";
+        com.lastChild.textContent = f.n;
+        it.appendChild(com);
+      }
       it.addEventListener("click", () => {
         location.href = "planes.html#" + new URLSearchParams({ p: f.p, d: f.d, t: "est", f: f.k });
       });
