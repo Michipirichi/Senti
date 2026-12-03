@@ -61,8 +61,9 @@ const colorDe = (fl) => [...(fl || "")].find(ch => LETRAS_COLOR.includes(ch)) ||
 const tamanoDe = (fl) => (fl || "").includes("s") ? "s" : (fl || "").includes("g") ? "g" : "";
 function runsHTML(r) {
   return (r || []).map(([x, fl]) => {
-    let h = esc(x);
     fl = fl || "";
+    // los espacios al inicio o seguidos se conservan (sirven para sangrar)
+    let h = fl.includes("t") ? esc(x) : esc(x).replace(/(^| ) /g, "$1\u00a0").replace(/(^|\u00a0) /g, "$1\u00a0");
     if (fl.includes("t")) return `<span class="min" contenteditable="false">${h}</span>`;
     const c = colorDe(fl), z = tamanoDe(fl);
     if (c || z) h = `<span class="${[c && "tc-" + c, z && "tz-" + z].filter(Boolean).join(" ")}">${h}</span>`;
