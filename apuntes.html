@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Diario">
+  <title>Apuntes · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="icons/favicon-64.png" sizes="64x64" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <link rel="stylesheet" href="apuntes.css">
+  <script>
+    try {
+      var a = JSON.parse(localStorage.getItem("miDiario.lector.ajustes")) || {};
+      if (a.modo === "oscuro") document.documentElement.setAttribute("data-modo", "oscuro");
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="rbar">
+    <button id="btn-atras" class="ib" aria-label="Atrás">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div id="titulo-barra" class="barra-titulo"></div>
+    <span id="estado-sync" class="estado-sync" title="Estado del respaldo"></span>
+    <button id="btn-mas" class="ib" aria-label="Más opciones" hidden>
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>
+    </button>
+  </header>
+
+  <!-- Lista: carpetas, series y apuntes -->
+  <main id="v-lista" class="vista" hidden></main>
+
+  <!-- Editor de un apunte -->
+  <main id="v-editor" class="vista vista-editor" hidden>
+    <p id="ed-ruta" class="ed-ruta"></p>
+    <input id="ed-titulo" class="ed-titulo" type="text" maxlength="120" placeholder="Título del apunte">
+    <div class="barra-formato" role="toolbar" aria-label="Formato">
+      <button data-cmd="bold" aria-label="Negrita"><b>B</b></button>
+      <button data-cmd="italic" aria-label="Cursiva"><i>I</i></button>
+      <button data-cmd="fucsia" aria-label="Fucsia" class="b-fucsia">A</button>
+      <span class="sep"></span>
+      <button data-cmd="titulo" aria-label="Título">T</button>
+      <button data-cmd="insertUnorderedList" aria-label="Lista con viñetas">
+        <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
+      </button>
+      <button data-cmd="insertOrderedList" aria-label="Lista numerada">
+        <svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5h1.5v3M4 8h3M4 11.5h2.5L4 15h3"/></svg>
+      </button>
+    </div>
+    <div id="ed-texto" class="ed-texto" contenteditable="true" spellcheck="true" data-vacio="Escribe tu apunte…"></div>
+  </main>
+
+  <!-- Hoja: nueva carpeta / editar carpeta -->
+  <div id="velo" class="velo" hidden></div>
+  <section id="hoja-carpeta" class="hoja" hidden aria-label="Carpeta">
+    <div class="hoja-asa"></div>
+    <p id="hc-titulo" class="hoja-titulo">Nueva carpeta</p>
+    <input id="hc-nombre" class="campo-texto" type="text" maxlength="80" placeholder="Nombre">
+    <div id="hc-tipo" class="tipo">
+      <button data-tipo="carpeta" class="activo">Carpeta</button>
+      <button data-tipo="serie">Serie</button>
+    </div>
+    <p id="hc-tipo-ayuda" class="pista"></p>
+    <div id="hc-colores" class="colores-carpeta"></div>
+    <div class="acciones">
+      <button id="hc-borrar" class="peligro">Eliminar</button>
+      <button id="hc-cancelar">Cancelar</button>
+      <button id="hc-guardar" class="principal">Guardar</button>
+    </div>
+  </section>
+
+  <!-- Hoja: opciones de un apunte -->
+  <section id="hoja-apunte" class="hoja" hidden aria-label="Opciones del apunte">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo">Opciones</p>
+    <label class="etq">Carpeta
+      <select id="ha-carpeta" class="campo-texto"></select>
+    </label>
+    <a id="ha-doc" class="enlace-doc" target="_blank" rel="noopener" hidden>Abrir en Google Docs ›</a>
+    <div class="acciones">
+      <button id="ha-borrar" class="peligro">Eliminar</button>
+      <button id="ha-cerrar" class="principal">Listo</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="apuntes.js"></script>
+</body>
+</html>

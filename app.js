@@ -101,6 +101,7 @@ function irArea(area) {
   if (area === "inicio") { abrirMenu(false); return; }
   if (area === "biblia") { location.href = "biblia.html"; return; }
   if (area === "planes") { location.href = "planes.html"; return; }
+  if (area === "apuntes") { location.href = "apuntes.html"; return; }
   abrirMenu(false);
   mostrarAviso(`${NOMBRES[area] || "Esta sección"}: próximamente`);
 }

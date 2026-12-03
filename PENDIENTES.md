@@ -1,13 +1,14 @@
 # Pendientes de Mi Diario
 
 ## Próximos
-- [ ] Apuntes en Google Docs (en conversación): reflexiones largas, que se abren desde la app
+- [ ] Apuntes, etapa 2: video de YouTube dentro del apunte y botón ⏱ para marcar minutos que saltan en el video
+- [ ] Apuntes, etapa 3: citas colapsables (escribir la referencia → RV 1909, o pegar tu texto, p. ej. NTV, y colapsarlo)
+- [ ] Apuntes, etapa 4: importar notas de Samsung Notes (.docx subidos a una carpeta de Drive)
 - [ ] Libros de Drive: ver y abrir los libros en PDF de una carpeta de Drive
 - [ ] Finanzas (con Google Sheets)
 - [ ] Universidad
 - [ ] Calendario (con Google Calendar)
 - [ ] Notas
-- [ ] Decidir la función del cuarto cuadro del inicio (lila)
 
 ## Ideas flotantes
 - [ ] App de la Biblia para una amiga (pendiente de conversar con ella qué quiere)
@@ -17,6 +18,7 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Apuntes, etapa 1: carpetas y series de colores, editor con negrita, cursiva, fucsia, títulos y listas; cada apunte es un Google Doc y lo que edites en Docs vuelve a la app (cuarto cuadro del inicio)
 - [x] Página principal: saludo según la hora, versículo del día, 4 cuadros y menú lateral
 - [x] Paleta Cotton Candy, fuentes Great Vibes y Quicksand
 - [x] Lector RV 1909: lectura en cascada, selector, buscador (3 palabras o más), tamaño de letra y modo claro/oscuro

@@ -12,9 +12,11 @@
  *  - Guarda los planes en la carpeta "Mi Diario/Planes" y tu avance en la hoja.
  *  - Respalda las frases que destacas en los estudios, las destaca también
  *    en tu Doc y pone tus comentarios en el panel de comentarios del Doc.
+ *  - Guarda tus apuntes como Google Docs en "Mi Diario/Apuntes", ordenados
+ *    en carpetas, y trae a la app lo que edites directamente en Docs.
  */
 
-const VERSION_API = 5;
+const VERSION_API = 6;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -80,7 +82,8 @@ function doPost(e) {
       'planes.guardar': (d) => guardarPlan_(d),
       'planes.eliminar': (d) => eliminarPlan_(d),
       'progreso.sincronizar': (d) => sincronizarProgreso_(d),
-      'frases.sincronizar': (d) => sincronizarFrases_(d)
+      'frases.sincronizar': (d) => sincronizarFrases_(d),
+      'apuntes.sincronizar': (d) => sincronizarApuntes_(d)
     };
     const accion = acciones[pedido.accion];
     if (!accion) return json_({ ok: false, error: 'Acción desconocida: ' + pedido.accion });
@@ -453,7 +456,244 @@ function comentarioDrive_(metodo, docId, comId, cuerpo) {
 }
 
 /* =====================================================================
- * 8) UTILIDADES
+ * 8) APUNTES
+ *    Carpetas y series en la pestaña "Carpetas" y una carpeta de Drive para
+ *    cada una. Cada apunte es un Google Doc; la pestaña "Apuntes" es el índice.
+ *    Formatos que se conservan: títulos, listas, negrita, cursiva y fucsia.
+ * ===================================================================== */
+const COLUMNAS_CARPETAS = ['Id', 'Nombre', 'Color', 'Tipo', 'Dentro de', 'Orden', 'Carpeta Drive', 'Actualizado', 'Borrado'];
+const COLUMNAS_APUNTES = ['Id', 'Título', 'Carpeta', 'Orden', 'Video', 'Doc', 'Actualizado', 'Escrito en el Doc', 'Borrado'];
+const FUCSIA = '#d8487a';
+
+function carpetaApuntesRaiz_() {
+  let c = obtenerPorId_(PROPS.getProperty('APUNTES_ID'), id => DriveApp.getFolderById(id));
+  if (!c) {
+    c = DriveApp.getFolderById(PROPS.getProperty('CARPETA_ID')).createFolder('Apuntes');
+    PROPS.setProperty('APUNTES_ID', c.getId());
+  }
+  return c;
+}
+
+function leerTabla_(hoja, n) {
+  return hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, n).getValues() : [];
+}
+function escribirTabla_(hoja, n, filas) {
+  if (hoja.getLastRow() > 1) hoja.getRange(2, 1, hoja.getLastRow() - 1, n).clearContent();
+  if (filas.length) hoja.getRange(2, 1, filas.length, n).setValues(filas);
+}
+const esVerdad_ = v => v === true || v === 'TRUE';
+
+function sincronizarApuntes_(d) {
+  const libro = abrirLibro_();
+  const hC = libro.getSheetByName('Carpetas'), hA = libro.getSheetByName('Apuntes');
+  const raiz = carpetaApuntesRaiz_();
+
+  // ---------- carpetas ----------
+  const carpetas = {};
+  leerTabla_(hC, COLUMNAS_CARPETAS.length).forEach(f => {
+    if (!f[0]) return;
+    carpetas[f[0]] = { n: String(f[1]), c: Number(f[2]) || 0, tipo: String(f[3] || 'carpeta'), padre: String(f[4] || ''),
+      o: Number(f[5]) || 0, drive: String(f[6] || ''), t: Number(f[7]) || 0, borrado: esVerdad_(f[8]) };
+  });
+  const cambiosCarpetas = [];
+  Object.keys(d.carpetas || {}).forEach(id => {
+    const c = d.carpetas[id], prev = carpetas[id];
+    if (prev && (c.t || 0) <= prev.t) return;
+    carpetas[id] = { n: String(c.n || 'Carpeta').slice(0, 80), c: Number(c.c) || 0, tipo: c.tipo === 'serie' ? 'serie' : 'carpeta',
+      padre: String(c.padre || ''), o: Number(c.o) || 0, drive: prev ? prev.drive : '', t: Number(c.t) || Date.now(), borrado: !!c.borrado };
+    cambiosCarpetas.push(id);
+  });
+  // carpetas de Drive (padres primero)
+  const carpetaDrive = (id) => {
+    if (!id || !carpetas[id]) return raiz;
+    const c = carpetas[id];
+    let f = obtenerPorId_(c.drive, x => DriveApp.getFolderById(x));
+    if (!f) { f = carpetaDrive(c.padre).createFolder(c.n); c.drive = f.getId(); }
+    return f;
+  };
+  cambiosCarpetas.forEach(id => {
+    const c = carpetas[id];
+    try {
+      if (c.borrado) { const f = obtenerPorId_(c.drive, x => DriveApp.getFolderById(x)); if (f) f.setTrashed(true); return; }
+      const f = carpetaDrive(id);
+      if (f.getName() !== c.n) f.setName(c.n);
+      const padre = carpetaDrive(c.padre);
+      const padres = f.getParents();
+      if (padres.hasNext() && padres.next().getId() !== padre.getId()) f.moveTo(padre);
+    } catch (e) { /* si Drive falla, se reintenta en la próxima sincronización */ }
+  });
+
+  // ---------- apuntes ----------
+  const apuntes = {};
+  leerTabla_(hA, COLUMNAS_APUNTES.length).forEach(f => {
+    if (!f[0]) return;
+    apuntes[f[0]] = { ti: String(f[1]), ca: String(f[2] || ''), o: Number(f[3]) || 0, v: String(f[4] || ''), doc: String(f[5] || ''),
+      t: Number(f[6]) || 0, escrito: Number(f[7]) || 0, borrado: esVerdad_(f[8]) };
+  });
+  const contenidos = {};   // id -> bloques que hay que mandar al celular
+
+  // 1) Cambios que vienen del celular
+  Object.keys(d.apuntes || {}).forEach(id => {
+    const a = d.apuntes[id], prev = apuntes[id];
+    if (prev && (a.t || 0) <= prev.t) return;
+    const nuevo = { ti: String(a.ti || 'Sin título').slice(0, 120), ca: String(a.ca || ''), o: Number(a.o) || 0, v: String(a.v || ''),
+      doc: prev ? prev.doc : '', t: Number(a.t) || Date.now(), escrito: prev ? prev.escrito : 0, borrado: !!a.borrado };
+    apuntes[id] = nuevo;
+    try {
+      if (nuevo.borrado) {
+        const f = obtenerPorId_(nuevo.doc, x => DriveApp.getFileById(x));
+        if (f) f.setTrashed(true);
+        return;
+      }
+      let archivo = obtenerPorId_(nuevo.doc, x => DriveApp.getFileById(x));
+      if (!archivo) {
+        const doc = DocumentApp.create(nuevo.ti);
+        nuevo.doc = doc.getId();
+        archivo = DriveApp.getFileById(nuevo.doc);
+        if (a.b) { escribirBloques_(doc, a.b); }
+        doc.saveAndClose();
+        archivo.moveTo(carpetaDrive(nuevo.ca));
+      } else {
+        if (archivo.getName() !== nuevo.ti) archivo.setName(nuevo.ti);
+        if (!prev || prev.ca !== nuevo.ca) archivo.moveTo(carpetaDrive(nuevo.ca));
+        if (a.b) { const doc = DocumentApp.openById(nuevo.doc); escribirBloques_(doc, a.b); doc.saveAndClose(); }
+      }
+      nuevo.escrito = DriveApp.getFileById(nuevo.doc).getLastUpdated().getTime();
+    } catch (e) { nuevo.error = String(e && e.message || e); }
+  });
+
+  // 2) Apuntes editados directamente en Google Docs desde la última revisión
+  const porDoc = {};
+  Object.keys(apuntes).forEach(id => { if (apuntes[id].doc && !apuntes[id].borrado) porDoc[apuntes[id].doc] = id; });
+  const desde = Number(PROPS.getProperty('APUNTES_REVISADO') || 0);
+  const ahora = Date.now();
+  if (Object.keys(porDoc).length) {
+    try {
+      const fecha = Utilities.formatDate(new Date(Math.max(0, desde - 60000)), 'UTC', "yyyy-MM-dd'T'HH:mm:ss");
+      const it = DriveApp.searchFiles('modifiedDate > "' + fecha + '" and mimeType = "application/vnd.google-apps.document" and trashed = false');
+      while (it.hasNext()) {
+        const f = it.next();
+        const id = porDoc[f.getId()];
+        if (!id) continue;
+        const a = apuntes[id];
+        const mod = f.getLastUpdated().getTime();
+        if (mod > a.escrito + 3000) {
+          contenidos[id] = leerBloques_(DocumentApp.openById(a.doc));
+          a.t = Math.max(a.t + 1, mod);
+          a.escrito = mod;
+          if (f.getName() !== a.ti) a.ti = f.getName();
+        }
+      }
+    } catch (e) { /* la búsqueda puede fallar si Drive está lento; se reintenta */ }
+  }
+  PROPS.setProperty('APUNTES_REVISADO', String(ahora));
+
+  // 3) Contenido que le falta al celular (otro dispositivo lo cambió)
+  const conocidos = d.conocidos || {};
+  Object.keys(apuntes).forEach(id => {
+    const a = apuntes[id];
+    if (a.borrado || contenidos[id] || !a.doc) return;
+    if ((conocidos[id] || 0) < a.t && !(d.apuntes && d.apuntes[id] && d.apuntes[id].b && d.apuntes[id].t >= a.t)) {
+      try { contenidos[id] = leerBloques_(DocumentApp.openById(a.doc)); } catch (e) {}
+    }
+  });
+
+  // ---------- guardar índices ----------
+  const limite = Date.now() - 90 * 24 * 3600 * 1000;
+  escribirTabla_(hC, COLUMNAS_CARPETAS.length, Object.keys(carpetas)
+    .filter(id => !(carpetas[id].borrado && carpetas[id].t < limite))
+    .map(id => { const c = carpetas[id]; return [id, c.n, c.c, c.tipo, c.padre, c.o, c.drive, c.t, c.borrado]; }));
+  escribirTabla_(hA, COLUMNAS_APUNTES.length, Object.keys(apuntes)
+    .filter(id => !(apuntes[id].borrado && apuntes[id].t < limite))
+    .map(id => { const a = apuntes[id]; return [id, a.ti, a.ca, a.o, a.v, a.doc, a.t, a.escrito, a.borrado]; }));
+
+  const respC = {}, respA = {};
+  Object.keys(carpetas).forEach(id => { const c = carpetas[id]; respC[id] = c.borrado ? { borrado: true, t: c.t } : { n: c.n, c: c.c, tipo: c.tipo, padre: c.padre, o: c.o, t: c.t }; });
+  Object.keys(apuntes).forEach(id => { const a = apuntes[id]; respA[id] = a.borrado ? { borrado: true, t: a.t } : { ti: a.ti, ca: a.ca, o: a.o, v: a.v, doc: a.doc, t: a.t }; });
+  return { carpetas: respC, apuntes: respA, contenidos: contenidos };
+}
+
+/**
+ * Bloques: [{ t: 'p' | 'h' | 'ul' | 'ol', r: [[texto, 'bif']] }]
+ * b = negrita, i = cursiva, f = fucsia
+ */
+function escribirBloques_(doc, bloques) {
+  const cuerpo = doc.getBody();
+  cuerpo.clear();
+  const H = DocumentApp.ParagraphHeading;
+  let primero = true;
+  (bloques || []).forEach(bl => {
+    const texto = (bl.r || []).map(r => r[0]).join('');
+    let p;
+    if (bl.t === 'ul' || bl.t === 'ol') {
+      p = cuerpo.appendListItem(texto || ' ');
+      p.setGlyphType(bl.t === 'ol' ? DocumentApp.GlyphType.NUMBER : DocumentApp.GlyphType.BULLET);
+    } else if (primero) {
+      p = cuerpo.getParagraphs()[0];
+      p.setText(texto);
+    } else {
+      p = cuerpo.appendParagraph(texto);
+    }
+    primero = false;
+    if (p.setHeading) p.setHeading(bl.t === 'h' ? H.HEADING2 : H.NORMAL);
+    if (!texto) return;
+    const tx = p.editAsText();
+    tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null);
+    let pos = 0;
+    (bl.r || []).forEach(([x, fl]) => {
+      if (!x) return;
+      const fin = pos + x.length - 1;
+      fl = fl || '';
+      if (fl.indexOf('b') >= 0) tx.setBold(pos, fin, true);
+      if (fl.indexOf('i') >= 0) tx.setItalic(pos, fin, true);
+      if (fl.indexOf('f') >= 0) tx.setForegroundColor(pos, fin, FUCSIA);
+      pos = fin + 1;
+    });
+  });
+  // si el apunte empieza con una lista, queda un párrafo vacío arriba: se quita
+  const c0 = cuerpo.getChild(0);
+  if (cuerpo.getNumChildren() > 1 && c0.getType() === DocumentApp.ElementType.PARAGRAPH && !c0.asParagraph().getText()) c0.removeFromParent();
+}
+
+function leerBloques_(doc) {
+  const cuerpo = doc.getBody();
+  const H = DocumentApp.ParagraphHeading;
+  const bloques = [];
+  for (let i = 0; i < cuerpo.getNumChildren(); i++) {
+    const el = cuerpo.getChild(i);
+    const tipo = el.getType();
+    let t = 'p';
+    if (tipo === DocumentApp.ElementType.LIST_ITEM) {
+      const g = el.asListItem().getGlyphType();
+      t = (g === DocumentApp.GlyphType.NUMBER || g === DocumentApp.GlyphType.LATIN_LOWER || g === DocumentApp.GlyphType.LATIN_UPPER ||
+           g === DocumentApp.GlyphType.ROMAN_LOWER || g === DocumentApp.GlyphType.ROMAN_UPPER) ? 'ol' : 'ul';
+    } else if (tipo === DocumentApp.ElementType.PARAGRAPH) {
+      const h = el.asParagraph().getHeading();
+      if (h !== H.NORMAL && h !== H.SUBTITLE) t = 'h';
+    } else {
+      continue;   // tablas, imágenes, etc.: la app no las muestra
+    }
+    const tx = el.editAsText();
+    const texto = tx.getText();
+    const r = [];
+    if (texto) {
+      const cortes = tx.getTextAttributeIndices();
+      cortes.forEach((ini, j) => {
+        const fin = j + 1 < cortes.length ? cortes[j + 1] : texto.length;
+        if (fin <= ini) return;
+        const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
+        const fl = (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + (col === FUCSIA ? 'f' : '');
+        const x = texto.slice(ini, fin);
+        if (r.length && r[r.length - 1][1] === fl) r[r.length - 1][0] += x; else r.push([x, fl]);
+      });
+    }
+    bloques.push({ t: t, r: r });
+  }
+  return bloques;
+}
+
+/* =====================================================================
+ * 9) UTILIDADES
  * ===================================================================== */
 const LIBROS_ = ['GEN','EXO','LEV','NUM','DEU','JOS','JDG','RUT','1SA','2SA','1KI','2KI','1CH','2CH','EZR','NEH','EST','JOB','PSA','PRO','ECC','SNG','ISA','JER','LAM','EZK','DAN','HOS','JOL','AMO','OBA','JON','MIC','NAM','HAB','ZEP','HAG','ZEC','MAL','MAT','MRK','LUK','JHN','ACT','ROM','1CO','2CO','GAL','EPH','PHP','COL','1TH','2TH','1TI','2TI','TIT','PHM','HEB','JAS','1PE','2PE','1JN','2JN','3JN','JUD','REV'];
 const NOMBRES_ = ['Génesis','Éxodo','Levítico','Números','Deuteronomio','Josué','Jueces','Rut','1 Samuel','2 Samuel','1 Reyes','2 Reyes','1 Crónicas','2 Crónicas','Esdras','Nehemías','Ester','Job','Salmos','Proverbios','Eclesiastés','Cantares','Isaías','Jeremías','Lamentaciones','Ezequiel','Daniel','Oseas','Joel','Amós','Abdías','Jonás','Miqueas','Nahúm','Habacuc','Sofonías','Hageo','Zacarías','Malaquías','Mateo','Marcos','Lucas','Juan','Hechos','Romanos','1 Corintios','2 Corintios','Gálatas','Efesios','Filipenses','Colosenses','1 Tesalonicenses','2 Tesalonicenses','1 Timoteo','2 Timoteo','Tito','Filemón','Hebreos','Santiago','1 Pedro','2 Pedro','1 Juan','2 Juan','3 Juan','Judas','Apocalipsis'];
@@ -482,6 +722,8 @@ function prepararHojas_(libro) {
   const hp = asegurarHoja_(libro, 'Planes', COLUMNAS_PLANES, [140, 260, 80, 60, 260, 140, 80]);
   if (hp.getRange(1, 7).getValue() !== 'Publicado') hp.getRange(1, 1, 1, COLUMNAS_PLANES.length).setValues([COLUMNAS_PLANES]).setFontWeight('bold').setBackground('#ffd3dd');
   asegurarHoja_(libro, 'Progreso', COLUMNAS_PROGRESO, [140, 200, 70, 140]);
+  asegurarHoja_(libro, 'Carpetas', COLUMNAS_CARPETAS, [140, 200, 60, 80, 140, 60, 200, 130, 70]);
+  asegurarHoja_(libro, 'Apuntes', COLUMNAS_APUNTES, [140, 240, 140, 60, 240, 200, 130, 130, 70]);
   asegurarHoja_(libro, 'Frases', COLUMNAS_FRASES, [200, 120, 180, 50, 200, 420, 120, 70, 300, 140, 90, 140, 200, 200]);
   // borra la pestaña vacía que Google crea por defecto
   ['Hoja 1', 'Sheet1'].forEach(n => {

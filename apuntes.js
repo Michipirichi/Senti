@@ -1,0 +1,560 @@
+// ===== Mi Diario — Apuntes (carpetas, series y editor) =====
+const $ = (id) => document.getElementById(id);
+
+// ---------- Sesión ----------
+try {
+  const ses = JSON.parse(localStorage.getItem("miDiario.sesion"));
+  if (!ses || (Nube.activa() && !ses.clave)) location.replace("index.html");
+} catch (e) {}
+
+// ---------- Almacenamiento ----------
+function abrirDB() {
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open("miDiario", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("datos");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => mal(r.error);
+  });
+}
+async function dbLeer(k) {
+  const db = await abrirDB();
+  return new Promise((ok, mal) => { const r = db.transaction("datos").objectStore("datos").get(k); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
+}
+async function dbGuardar(k, v) {
+  const db = await abrirDB();
+  return new Promise((ok, mal) => { const t = db.transaction("datos", "readwrite"); t.objectStore("datos").put(v, k); t.oncomplete = () => ok(); t.onerror = () => mal(t.error); });
+}
+const leerLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+const K_CARPETAS = "miDiario.apuntes.carpetas", K_INDICE = "miDiario.apuntes.indice",
+      K_PEND = "miDiario.apuntes.pendientes", K_CONOC = "miDiario.apuntes.conocidos";
+let carpetas = leerLS(K_CARPETAS, {});     // id -> { n, c, tipo, padre, o, t, borrado }
+let indice = leerLS(K_INDICE, {});         // id -> { ti, ca, o, v, doc, t, res, borrado }
+let pendientes = leerLS(K_PEND, {});       // id -> true (contenido por subir)
+let conocidos = leerLS(K_CONOC, {});       // id -> t del contenido que tengo
+const guardarTodo = () => { guardarLS(K_CARPETAS, carpetas); guardarLS(K_INDICE, indice); guardarLS(K_PEND, pendientes); guardarLS(K_CONOC, conocidos); };
+const vivo = (x) => x && !x.borrado;
+const nuevoId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// Fecha de un cambio: siempre posterior a la versión sobre la que se hizo, aunque el reloj del celular esté atrasado
+const ahoraT = (prev) => Math.max(Date.now(), ((prev && prev.t) || 0) + 1);
+
+// ---------- Aviso y estado ----------
+let tAviso;
+function aviso(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(tAviso); tAviso = setTimeout(() => el.classList.remove("show"), 2000); }
+function estado(e) { $("estado-sync").className = "estado-sync " + (e || ""); }
+
+// ---------- Bloques <-> HTML ----------
+// Bloques: [{ t: 'p' | 'h' | 'ul' | 'ol', r: [[texto, 'bif']] }]  b = negrita, i = cursiva, f = fucsia
+const esc = (s) => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+function runsHTML(r) {
+  return (r || []).map(([x, fl]) => {
+    let h = esc(x);
+    fl = fl || "";
+    if (fl.includes("f")) h = `<span class="fuc">${h}</span>`;
+    if (fl.includes("i")) h = `<i>${h}</i>`;
+    if (fl.includes("b")) h = `<b>${h}</b>`;
+    return h;
+  }).join("");
+}
+function bloquesAHTML(bloques) {
+  let s = "", lista = null;
+  (bloques || []).forEach(b => {
+    if (b.t === "ul" || b.t === "ol") {
+      if (lista !== b.t) { if (lista) s += `</${lista}>`; s += `<${b.t}>`; lista = b.t; }
+      s += `<li>${runsHTML(b.r) || "<br>"}</li>`;
+      return;
+    }
+    if (lista) { s += `</${lista}>`; lista = null; }
+    s += b.t === "h" ? `<h2>${runsHTML(b.r) || "<br>"}</h2>` : `<div>${runsHTML(b.r) || "<br>"}</div>`;
+  });
+  if (lista) s += `</${lista}>`;
+  return s;
+}
+
+const BLOQUE = new Set(["DIV", "P", "H1", "H2", "H3", "H4", "H5", "H6", "UL", "OL", "BLOCKQUOTE", "LI"]);
+let colorFucsia = "";
+function rgbFucsia() {
+  const prueba = document.createElement("span");
+  prueba.style.color = getComputedStyle(document.documentElement).getPropertyValue("--fucsia").trim();
+  document.body.appendChild(prueba);
+  const c = getComputedStyle(prueba).color;
+  prueba.remove();
+  return c;
+}
+function agregarRuns(nodo, r, esTitulo) {
+  const empujar = (x, fl) => {
+    if (!x) return;
+    if (r.length && r[r.length - 1][1] === fl) r[r.length - 1][0] += x; else r.push([x, fl]);
+  };
+  const recorrer = (n) => {
+    if (n.nodeType === 3) {
+      const el = n.parentElement;
+      const cs = getComputedStyle(el);
+      const fl = (!esTitulo && (parseInt(cs.fontWeight, 10) >= 600) ? "b" : "") +
+                 (cs.fontStyle === "italic" ? "i" : "") +
+                 (el.closest(".fuc") || cs.color === colorFucsia ? "f" : "");
+      empujar(n.nodeValue.replace(/ /g, " "), fl);
+    } else if (n.nodeType === 1) {
+      if (n.tagName === "BR") { empujar("\n", ""); return; }
+      n.childNodes.forEach(recorrer);
+    }
+  };
+  if (nodo.nodeType === 3) recorrer(nodo); else nodo.childNodes.forEach(recorrer);
+}
+function htmlABloques(raiz) {
+  colorFucsia = rgbFucsia();
+  const out = [];
+  const contenedor = (cont) => {
+    let actual = null;
+    const cerrar = () => { if (actual) { out.push(actual); actual = null; } };
+    cont.childNodes.forEach(n => {
+      const tag = n.nodeType === 1 ? n.tagName : "";
+      if (n.nodeType === 3 || (n.nodeType === 1 && !BLOQUE.has(tag))) {
+        if (!actual) actual = { t: "p", r: [] };
+        if (tag === "BR") { cerrar(); return; }
+        agregarRuns(n, actual.r, false);
+      } else if (tag === "UL" || tag === "OL") {
+        cerrar();
+        [...n.children].filter(li => li.tagName === "LI").forEach(li => {
+          const b = { t: tag === "OL" ? "ol" : "ul", r: [] };
+          agregarRuns(li, b.r, false);
+          out.push(b);
+        });
+      } else if (/^H[1-6]$/.test(tag)) {
+        cerrar();
+        const b = { t: "h", r: [] }; agregarRuns(n, b.r, true); out.push(b);
+      } else {
+        cerrar();
+        if ([...n.childNodes].some(c => c.nodeType === 1 && BLOQUE.has(c.tagName))) contenedor(n);
+        else { const b = { t: "p", r: [] }; agregarRuns(n, b.r, false); out.push(b); }
+      }
+    });
+    cerrar();
+  };
+  contenedor(raiz);
+  // los saltos de línea dentro de un bloque se convierten en bloques aparte
+  const final = [];
+  out.forEach(b => {
+    const r = b.r.slice();
+    while (r.length && /\n$/.test(r[r.length - 1][0])) { r[r.length - 1][0] = r[r.length - 1][0].replace(/\n+$/, ""); if (!r[r.length - 1][0]) r.pop(); }
+    let act = { t: b.t, r: [] };
+    r.forEach(([x, fl]) => {
+      const partes = x.split("\n");
+      partes.forEach((p, i) => {
+        if (i > 0) { final.push(act); act = { t: b.t, r: [] }; }
+        if (p) act.r.push([p, fl]);
+      });
+    });
+    final.push(act);
+  });
+  // quita líneas vacías al final
+  while (final.length && !final[final.length - 1].r.length) final.pop();
+  return final;
+}
+const textoPlano = (bloques) => (bloques || []).map(b => (b.r || []).map(r => r[0]).join("")).join(" ").replace(/\s+/g, " ").trim();
+
+// ---------- Sincronización con Google ----------
+let tSync = null, sincronizando = false, otraVez = false, avisado = false;
+function programarSync(ms) {
+  estado(Nube.activa() ? "pendiente" : "");
+  if (!Nube.activa()) return;
+  clearTimeout(tSync);
+  tSync = setTimeout(sincronizar, ms == null ? 3000 : ms);
+}
+async function sincronizar() {
+  if (!Nube.activa()) return;
+  if (sincronizando) { otraVez = true; return; }
+  sincronizando = true;
+  await guardarEditor();
+  try {
+    const apuntes = {};
+    for (const id of Object.keys(indice)) {
+      const a = indice[id];
+      apuntes[id] = a.borrado ? { borrado: true, t: a.t } : { ti: a.ti, ca: a.ca, o: a.o, v: a.v, t: a.t };
+      if (pendientes[id] && !a.borrado) {
+        const c = await dbLeer("apunte:" + id);
+        if (c) apuntes[id].b = c.b;
+      }
+    }
+    const enviados = Object.keys(pendientes).map(id => [id, indice[id] ? indice[id].t : 0]);
+    const r = await Nube.llamar("apuntes.sincronizar", { carpetas, apuntes, conocidos });
+
+    // carpetas: gana la más reciente
+    Object.entries(r.carpetas || {}).forEach(([id, c]) => {
+      if (!carpetas[id] || (c.t || 0) > (carpetas[id].t || 0)) carpetas[id] = c;
+    });
+    // índice de apuntes
+    Object.entries(r.apuntes || {}).forEach(([id, a]) => {
+      const loc = indice[id];
+      if (!loc || (a.t || 0) > (loc.t || 0)) indice[id] = Object.assign({ res: loc ? loc.res : "" }, a);
+      else if (loc && a.doc) loc.doc = a.doc;
+    });
+    // contenidos nuevos (de otro dispositivo o editados en Docs)
+    for (const [id, b] of Object.entries(r.contenidos || {})) {
+      const t = indice[id] ? indice[id].t : Date.now();
+      if (pendientes[id] && abierto === id && editorSucio) continue;   // estás escribiendo: gana lo tuyo
+      await dbGuardar("apunte:" + id, { b, t });
+      conocidos[id] = t;
+      if (indice[id]) indice[id].res = textoPlano(b).slice(0, 160);
+      if (abierto === id) pintarEditorDesde(b);
+    }
+    // lo enviado que el servidor aceptó ya no está pendiente
+    enviados.forEach(([id, t]) => {
+      const srv = r.apuntes && r.apuntes[id];
+      if (srv && (srv.t || 0) >= t && indice[id] && indice[id].t === t) { delete pendientes[id]; conocidos[id] = t; }
+    });
+    guardarTodo();
+    estado("ok");
+    avisado = false;
+    if (abierto && indice[abierto]) {
+      $("ed-titulo").value = document.activeElement === $("ed-titulo") ? $("ed-titulo").value : indice[abierto].ti;
+      actualizarHojaApunte();
+    } else render();
+  } catch (e) {
+    estado("error");
+    if (!avisado) {
+      aviso(e.sinConexion ? "Sin conexión: tus apuntes se respaldarán después"
+        : /desconocida/i.test(e.message) ? "Falta actualizar el script de Google para guardar apuntes en Docs"
+        : "No se pudieron respaldar los apuntes: " + e.message);
+      avisado = true;
+    }
+  } finally {
+    sincronizando = false;
+    if (otraVez) { otraVez = false; programarSync(500); }
+  }
+}
+window.addEventListener("online", () => programarSync(500));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { guardarEditor().then(() => { if (Object.keys(pendientes).length) sincronizar(); }); }
+  else programarSync(300);
+});
+
+// ---------- Navegación ----------
+function ruta() { const p = new URLSearchParams(location.hash.slice(1)); return { c: p.get("c"), a: p.get("a") }; }
+function ir(h) { location.hash = h ? "#" + new URLSearchParams(h) : ""; }
+window.addEventListener("hashchange", async () => { await cerrarEditor(); render(); });
+$("btn-atras").addEventListener("click", async () => {
+  const r = ruta();
+  if (r.a) { const a = indice[r.a]; ir(a && a.ca ? { c: a.ca } : null); }
+  else if (r.c) { const c = carpetas[r.c]; ir(c && c.padre ? { c: c.padre } : null); }
+  else location.href = "index.html";
+});
+
+const COLORES = ["var(--k0)", "var(--k1)", "var(--k2)", "var(--k3)", "var(--k4)"];
+const ICONO_CARPETA = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const ICONO_SERIE = '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a1 1 0 0 1 1 1v12"/><path d="M10 11l4 2.5-4 2.5z"/></svg>';
+const fecha = (t) => new Date(t).toLocaleDateString("es-CL", { day: "numeric", month: "short" });
+
+function hijosDe(padre) {
+  return Object.entries(carpetas).filter(([, c]) => vivo(c) && (c.padre || "") === (padre || ""))
+    .sort(([, a], [, b]) => (a.o - b.o) || a.n.localeCompare(b.n));
+}
+function apuntesDe(ca, porOrden) {
+  return Object.entries(indice).filter(([, a]) => vivo(a) && (a.ca || "") === (ca || ""))
+    .sort(([, a], [, b]) => porOrden ? (a.o - b.o) || (a.t - b.t) : b.t - a.t);
+}
+
+function render() {
+  const r = ruta();
+  if (r.a) return abrirEditor(r.a);
+  $("v-editor").hidden = true;
+  $("btn-mas").hidden = true;
+  const v = $("v-lista");
+  v.hidden = false;
+  v.innerHTML = "";
+  const c = r.c && vivo(carpetas[r.c]) ? carpetas[r.c] : null;
+  if (r.c && !c) return ir(null);
+  $("titulo-barra").textContent = c ? "" : "";
+
+  if (!c) {
+    v.insertAdjacentHTML("beforeend", '<h1 class="titulo-script">Apuntes</h1>');
+  } else {
+    const cab = document.createElement("div");
+    cab.className = "cab-carpeta";
+    cab.innerHTML = `<span class="punto" style="width:16px;height:16px;border-radius:50%;background:${COLORES[c.c] || COLORES[0]}"></span><div style="flex:1"><div class="tipo-et"></div><h1></h1></div><button class="btn-editar">Editar</button>`;
+    cab.querySelector(".tipo-et").textContent = c.tipo === "serie" ? "Serie" : "Carpeta";
+    cab.querySelector("h1").textContent = c.n;
+    cab.querySelector("button").addEventListener("click", () => abrirHojaCarpeta(r.c));
+    v.appendChild(cab);
+  }
+
+  // carpetas y series (en la raíz y dentro de una carpeta)
+  if (!c || c.tipo === "carpeta") {
+    const hijos = hijosDe(r.c);
+    if (hijos.length) {
+      v.insertAdjacentHTML("beforeend", `<p class="seccion">${c ? "Series" : "Carpetas"}</p>`);
+      const g = document.createElement("div");
+      g.className = "grilla";
+      hijos.forEach(([id, h]) => {
+        const n = apuntesDe(id).length + hijosDe(id).length;
+        const b = document.createElement("button");
+        b.className = "carpeta";
+        b.style.background = COLORES[h.c] || COLORES[0];
+        b.innerHTML = (h.tipo === "serie" ? ICONO_SERIE : ICONO_CARPETA) + "<div><b></b><br><small></small></div>";
+        b.querySelector("b").textContent = h.n;
+        b.querySelector("small").textContent = h.tipo === "serie" ? `Serie · ${apuntesDe(id).length} cap.` : `${n} elemento${n === 1 ? "" : "s"}`;
+        b.addEventListener("click", () => ir({ c: id }));
+        g.appendChild(b);
+      });
+      v.appendChild(g);
+    }
+  }
+
+  // apuntes
+  const esSerie = c && c.tipo === "serie";
+  const lista = apuntesDe(r.c, esSerie);
+  if (lista.length) {
+    v.insertAdjacentHTML("beforeend", `<p class="seccion">${esSerie ? "Capítulos" : c ? "Apuntes" : "Apuntes sueltos"}</p>`);
+    lista.forEach(([id, a], i) => {
+      const b = document.createElement("button");
+      b.className = "apunte";
+      b.innerHTML = `<div class="ap-cab">${esSerie ? `<span class="num" style="background:${COLORES[c.c]}">${i + 1}</span>` : ""}<b></b><span class="fecha"></span></div><div class="resumen"></div>`;
+      b.querySelector("b").textContent = a.ti || "Sin título";
+      b.querySelector(".fecha").textContent = fecha(a.t);
+      b.querySelector(".resumen").textContent = a.res || "";
+      b.addEventListener("click", () => ir({ a: id }));
+      v.appendChild(b);
+    });
+  }
+  if (!c && !hijosDe("").length && !lista.length) {
+    v.insertAdjacentHTML("beforeend", '<p class="vacio">Todavía no tienes apuntes. Crea una carpeta para ordenarlos, por ejemplo «Prédicas», o escribe tu primer apunte.</p>');
+  } else if (c && !lista.length && !(c.tipo === "carpeta" && hijosDe(r.c).length)) {
+    v.insertAdjacentHTML("beforeend", `<p class="vacio">${esSerie ? "Esta serie todavía no tiene capítulos." : "Esta carpeta está vacía."}</p>`);
+  }
+
+  // botones flotantes
+  const bf = document.createElement("div");
+  bf.className = "botones-flotantes";
+  const mas = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+  if (!c) bf.innerHTML = `<button class="secundario" data-n="carpeta">${mas}Carpeta</button><button class="principal" data-n="apunte">${mas}Apunte</button>`;
+  else if (c.tipo === "carpeta") bf.innerHTML = `<button class="secundario" data-n="serie">${mas}Serie</button><button class="principal" data-n="apunte">${mas}Apunte</button>`;
+  else bf.innerHTML = `<button class="principal" data-n="apunte">${mas}Capítulo</button>`;
+  bf.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.n === "apunte") crearApunte(r.c || "");
+    else abrirHojaCarpeta(null, r.c || "", b.dataset.n);
+  }));
+  v.appendChild(bf);
+}
+
+// ---------- Carpetas ----------
+let hojaC = null;
+function abrirHojaCarpeta(id, padre, tipo) {
+  const c = id ? carpetas[id] : { n: "", c: 0, tipo: tipo || "carpeta", padre: padre || "" };
+  hojaC = { id, padre: id ? c.padre : padre || "", tipo: c.tipo, color: c.c };
+  $("hc-titulo").textContent = id ? (c.tipo === "serie" ? "Editar serie" : "Editar carpeta") : (hojaC.tipo === "serie" ? "Nueva serie" : "Nueva carpeta");
+  $("hc-nombre").value = c.n;
+  // solo en la raíz se puede elegir carpeta o serie; dentro de una carpeta van series
+  $("hc-tipo").hidden = !!id || !!hojaC.padre;
+  pintarTipo();
+  $("hc-borrar").hidden = !id;
+  const cols = $("hc-colores");
+  cols.innerHTML = "";
+  COLORES.forEach((col, i) => {
+    const b = document.createElement("button");
+    b.style.background = col;
+    b.setAttribute("aria-label", "Color " + (i + 1));
+    b.className = i === hojaC.color ? "activo" : "";
+    b.addEventListener("click", () => { hojaC.color = i; [...cols.children].forEach((x, j) => x.classList.toggle("activo", j === i)); });
+    cols.appendChild(b);
+  });
+  $("velo").hidden = false;
+  $("hoja-carpeta").hidden = false;
+  setTimeout(() => $("hc-nombre").focus(), 50);
+}
+function pintarTipo() {
+  document.querySelectorAll("#hc-tipo button").forEach(b => b.classList.toggle("activo", b.dataset.tipo === hojaC.tipo));
+  $("hc-tipo-ayuda").textContent = hojaC.tipo === "serie"
+    ? "Una serie guarda los capítulos de un estudio en orden."
+    : "Una carpeta puede tener apuntes y series dentro.";
+}
+document.querySelectorAll("#hc-tipo button").forEach(b => b.addEventListener("click", () => { hojaC.tipo = b.dataset.tipo; pintarTipo(); }));
+function cerrarHojas() { ["velo", "hoja-carpeta", "hoja-apunte"].forEach(x => $(x).hidden = true); }
+$("velo").addEventListener("click", cerrarHojas);
+$("hc-cancelar").addEventListener("click", cerrarHojas);
+$("hc-guardar").addEventListener("click", () => {
+  const n = $("hc-nombre").value.trim();
+  if (!n) { $("hc-nombre").focus(); return; }
+  const id = hojaC.id || nuevoId("c");
+  const prev = carpetas[id] || {};
+  carpetas[id] = { n, c: hojaC.color || 0, tipo: hojaC.tipo, padre: hojaC.padre, o: prev.o || Date.now() % 1e9, t: ahoraT(prev) };
+  guardarTodo();
+  cerrarHojas();
+  programarSync(800);
+  if (!hojaC.id) ir({ c: id }); else render();
+});
+$("hc-borrar").addEventListener("click", () => {
+  const id = hojaC.id;
+  if (apuntesDe(id).length || hijosDe(id).length) { aviso("Primero mueve o elimina lo que tiene dentro"); return; }
+  if (!confirm(`¿Eliminar «${carpetas[id].n}»?`)) return;
+  const padre = carpetas[id].padre;
+  carpetas[id] = { borrado: true, t: ahoraT(carpetas[id]) };
+  guardarTodo(); cerrarHojas(); programarSync(800);
+  ir(padre ? { c: padre } : null);
+});
+
+// ---------- Apuntes ----------
+async function crearApunte(ca) {
+  const id = nuevoId("a");
+  const enSerie = ca && carpetas[ca] && carpetas[ca].tipo === "serie";
+  const o = enSerie ? apuntesDe(ca, true).reduce((m, [, a]) => Math.max(m, a.o || 0), 0) + 1 : 0;
+  indice[id] = { ti: "", ca, o, v: "", t: Date.now(), res: "", nuevo: true };
+  await dbGuardar("apunte:" + id, { b: [], t: indice[id].t });
+  guardarTodo();
+  ir({ a: id });
+}
+
+let abierto = null, editorSucio = false, tGuardar = null;
+async function abrirEditor(id) {
+  const a = indice[id];
+  if (!vivo(a)) return ir(null);
+  abierto = id;
+  $("v-lista").hidden = true;
+  $("v-editor").hidden = false;
+  $("btn-mas").hidden = false;
+  $("titulo-barra").textContent = "";
+  const ca = a.ca && carpetas[a.ca];
+  const ruta = [];
+  if (ca) { if (ca.padre && carpetas[ca.padre]) ruta.push(carpetas[ca.padre].n); ruta.push(ca.n); }
+  $("ed-ruta").innerHTML = ca ? `<span class="punto" style="background:${COLORES[ca.c]}"></span><span></span>` : "<span></span>";
+  $("ed-ruta").lastChild.textContent = ca ? ruta.join(" › ") + (ca.tipo === "serie" ? ` · Capítulo ${apuntesDe(a.ca, true).findIndex(([x]) => x === id) + 1}` : "") : "Sin carpeta";
+  $("ed-titulo").value = a.ti || "";
+  let c = null;
+  try { c = await dbLeer("apunte:" + id); } catch (e) {}
+  if (!c && Nube.activa()) { $("ed-texto").innerHTML = ""; $("ed-texto").setAttribute("data-vacio", "Cargando desde Docs…"); await sincronizar(); try { c = await dbLeer("apunte:" + id); } catch (e) {} }
+  $("ed-texto").setAttribute("data-vacio", "Escribe tu apunte…");
+  pintarEditorDesde(c ? c.b : []);
+  editorSucio = false;
+  actualizarHojaApunte();
+  if (a.nuevo) { delete a.nuevo; guardarTodo(); $("ed-titulo").focus(); }
+}
+function pintarEditorDesde(b) {
+  $("ed-texto").innerHTML = bloquesAHTML(b);
+  editorSucio = false;
+}
+async function guardarEditor() {
+  if (!abierto || !editorSucio) return;
+  clearTimeout(tGuardar);
+  const id = abierto;
+  const b = htmlABloques($("ed-texto"));
+  const t = ahoraT(indice[id]);
+  editorSucio = false;
+  await dbGuardar("apunte:" + id, { b, t });
+  if (indice[id]) { indice[id].t = t; indice[id].res = textoPlano(b).slice(0, 160); }
+  pendientes[id] = true;
+  guardarTodo();
+  programarSync();
+}
+async function cerrarEditor() {
+  if (!abierto) return;
+  await guardarEditor();
+  const id = abierto;
+  abierto = null;
+  const a = indice[id];
+  // un apunte sin título y sin texto no se guarda
+  if (a && !a.ti && !a.res && !a.doc) { delete indice[id]; delete pendientes[id]; guardarTodo(); }
+  else if (Object.keys(pendientes).length) programarSync(300);
+}
+$("ed-texto").addEventListener("input", () => {
+  editorSucio = true;
+  estado("pendiente");
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(guardarEditor, 700);
+});
+$("ed-titulo").addEventListener("input", () => {
+  const a = indice[abierto];
+  if (!a) return;
+  a.ti = $("ed-titulo").value.trim();
+  a.t = ahoraT(a);
+  guardarTodo();
+  programarSync();
+});
+$("ed-titulo").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("ed-texto").focus(); } });
+
+// ---------- Barra de formato ----------
+function comando(cmd) {
+  $("ed-texto").focus();
+  if (cmd === "fucsia") {
+    const fuc = getComputedStyle(document.documentElement).getPropertyValue("--fucsia").trim();
+    const actual = document.queryCommandValue("foreColor");
+    const yaFucsia = actual && actual.replace(/\s/g, "") === rgbFucsia().replace(/\s/g, "");
+    document.execCommand("styleWithCSS", false, true);
+    document.execCommand("foreColor", false, yaFucsia ? getComputedStyle($("ed-texto")).color : fuc);
+  } else if (cmd === "titulo") {
+    const bloque = (document.queryCommandValue("formatBlock") || "").toLowerCase();
+    document.execCommand("formatBlock", false, bloque === "h2" ? "div" : "h2");
+  } else {
+    document.execCommand(cmd, false, null);
+  }
+  editorSucio = true;
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(guardarEditor, 700);
+  marcarBotones();
+}
+document.querySelectorAll(".barra-formato button").forEach(b => {
+  // mousedown evita que se pierda la selección al tocar el botón
+  b.addEventListener("mousedown", e => e.preventDefault());
+  b.addEventListener("click", () => comando(b.dataset.cmd));
+});
+function marcarBotones() {
+  if (!abierto) return;
+  const dentro = document.activeElement === $("ed-texto");
+  document.querySelectorAll(".barra-formato button").forEach(b => {
+    const c = b.dataset.cmd;
+    let on = false;
+    try {
+      if (!dentro) on = false;
+      else if (c === "fucsia") on = (document.queryCommandValue("foreColor") || "").replace(/\s/g, "") === rgbFucsia().replace(/\s/g, "");
+      else if (c === "titulo") on = (document.queryCommandValue("formatBlock") || "").toLowerCase() === "h2";
+      else on = document.queryCommandState(c);
+    } catch (e) {}
+    b.classList.toggle("activo", on);
+  });
+}
+document.addEventListener("selectionchange", marcarBotones);
+
+// ---------- Opciones del apunte ----------
+function actualizarHojaApunte() {
+  const a = indice[abierto];
+  if (!a) return;
+  const sel = $("ha-carpeta");
+  sel.innerHTML = "";
+  const opt = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
+  opt("", "Sin carpeta");
+  hijosDe("").forEach(([id, c]) => {
+    opt(id, (c.tipo === "serie" ? "▸ " : "") + c.n);
+    if (c.tipo === "carpeta") hijosDe(id).forEach(([id2, s]) => opt(id2, "    ▸ " + s.n));
+  });
+  sel.value = a.ca || "";
+  const doc = $("ha-doc");
+  doc.hidden = !a.doc;
+  if (a.doc) doc.href = `https://docs.google.com/document/d/${a.doc}/edit`;
+}
+$("btn-mas").addEventListener("click", () => { actualizarHojaApunte(); $("velo").hidden = false; $("hoja-apunte").hidden = false; });
+$("ha-cerrar").addEventListener("click", cerrarHojas);
+$("ha-carpeta").addEventListener("change", () => {
+  const a = indice[abierto];
+  if (!a) return;
+  a.ca = $("ha-carpeta").value;
+  const c = carpetas[a.ca];
+  if (c && c.tipo === "serie") a.o = apuntesDe(a.ca, true).reduce((m, [id, x]) => id === abierto ? m : Math.max(m, x.o || 0), 0) + 1;
+  a.t = ahoraT(a);
+  guardarTodo();
+  programarSync(800);
+  aviso("Apunte movido");
+  abrirEditor(abierto);
+});
+$("ha-borrar").addEventListener("click", () => {
+  const a = indice[abierto];
+  if (!a || !confirm("¿Eliminar este apunte? Su Doc queda en la papelera de Drive por 30 días.")) return;
+  const vuelta = a.ca;
+  indice[abierto] = { borrado: true, t: ahoraT(a) };
+  delete pendientes[abierto];
+  abierto = null;
+  guardarTodo(); cerrarHojas(); programarSync(500);
+  ir(vuelta ? { c: vuelta } : null);
+});
+
+// ---------- Inicio ----------
+render();
+if (Nube.activa()) sincronizar();
