@@ -178,24 +178,27 @@
 }
 .barra-formato .b-minuto { color: var(--r-acc); }
 
-/* Citas colapsables */
+/* Citas colapsables: cerradas son una línea más del apunte; abiertas, el versículo con una línea rosada fina */
 .ed-texto .cita, .cita {
-  display: block; margin: 8px 0; border-radius: 12px; overflow: hidden;
-  background: color-mix(in srgb, var(--k0) 18%, var(--r-s2)); border-left: 4px solid var(--k0);
-  user-select: none; -webkit-user-select: none;
+  display: block; margin: 2px 0; user-select: none; -webkit-user-select: none;
   font-weight: 400; font-style: normal; font-size: var(--ed-fs, 1rem); color: var(--r-tx); text-decoration: none;
 }
 .cita-cab {
-  display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent;
-  padding: 8px 10px; text-align: left; font: inherit; font-weight: 400; font-size: .95rem; color: var(--r-mu); cursor: pointer;
+  display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent;
+  padding: 2px 0; text-align: left; font: inherit; font-weight: 400; color: var(--r-mu); cursor: pointer;
 }
-.cita-cab .flecha { width: 16px; height: 16px; flex: none; transition: transform .2s; }
+.cita-cab .flecha { width: 14px; height: 14px; flex: none; transition: transform .2s; }
 .cita.abierta .cita-cab .flecha { transform: rotate(90deg); }
 .cita-cab .ref { font-style: italic; color: var(--tc-r); text-decoration: underline dotted 1.5px; text-underline-offset: 4px; }
-.cita-cab .ver { font-size: .75rem; color: var(--r-mu); }
-.cita-cab .quitar { margin-left: auto; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--r-mu); }
+.cita-cab .ver { font-size: .72rem; color: var(--r-mu); }
+.cita-cab .quitar { display: none; margin-left: auto; width: 26px; height: 26px; border-radius: 8px; place-items: center; color: var(--r-mu); }
+.cita.abierta .cita-cab .quitar { display: grid; }
 .cita-cab .quitar svg { width: 14px; height: 14px; }
-.cita-txt { display: none; padding: 0 12px 10px 14px; font-family: Georgia, serif; font-style: italic; font-weight: 400 !important; line-height: 1.6; color: var(--r-tx); user-select: text; -webkit-user-select: text; }
+.cita-txt {
+  display: none; margin: 2px 0 6px 6px; padding: 2px 0 4px 12px; border-left: 2px solid var(--k0);
+  font-family: Georgia, serif; font-style: italic; font-weight: 400 !important; line-height: 1.6; color: var(--r-tx);
+  user-select: text; -webkit-user-select: text;
+}
 .cita.abierta .cita-txt { display: block; }
 .cita-txt sup { font-family: var(--f-ui); font-style: normal; font-weight: 700; font-size: .62em; color: var(--r-acc); margin: 0 2px 0 4px; }
 .fila-cita { display: grid; grid-template-columns: 1fr 96px; gap: 8px; }
