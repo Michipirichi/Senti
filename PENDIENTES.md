@@ -1,7 +1,6 @@
 # Pendientes de Mi Diario
 
 ## Próximos
-- [ ] Apuntes, etapa 3: citas colapsables (escribir la referencia → RV 1909, o pegar tu texto, p. ej. NTV, y colapsarlo)
 - [ ] Apuntes, etapa 4: importar notas de Samsung Notes (.docx subidos a una carpeta de Drive)
 - [ ] Libros de Drive: ver y abrir los libros en PDF de una carpeta de Drive
 - [ ] Finanzas (con Google Sheets)
@@ -20,6 +19,7 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Apuntes, etapa 3: citas colapsables (escribir la referencia → RV 1909, o seleccionar tu texto pegado, p. ej. NTV, y colapsarlo); en Docs quedan con la referencia enlazada a BibleGateway
 - [x] Videos de Facebook (públicos) con ⏱ y salto, y de Drive con ⏱ escrito a mano (sin salto)
 - [x] Apuntes, etapa 2: video de YouTube dentro del apunte y botón ⏱ para marcar minutos que saltan en el video (en Docs, enlaces al segundo exacto)
 - [x] Modo claro, oscuro o según el sistema (Biblia, planes y apuntes)

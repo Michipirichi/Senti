@@ -81,6 +81,9 @@
       <button data-cmd="insertUnorderedList" aria-label="Lista con viñetas">
         <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
       </button>
+      <button data-cmd="cita" aria-label="Cita bíblica" class="b-cita">
+        <svg viewBox="0 0 24 24"><path d="M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8.5 9.5h7M8.5 13h5"/></svg>
+      </button>
       <button data-cmd="minuto" aria-label="Marcar el minuto del video" class="b-minuto" hidden>
         <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
       </button>
@@ -134,10 +137,29 @@
     </div>
   </section>
 
+  <!-- Hoja: insertar cita bíblica -->
+  <section id="hoja-cita" class="hoja" hidden aria-label="Cita bíblica">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo">Cita bíblica</p>
+    <p id="hci-ayuda" class="pista"></p>
+    <div class="fila-cita">
+      <input id="hci-ref" class="campo-texto" type="text" placeholder="Mt 11:28" autocomplete="off" autocapitalize="sentences">
+      <input id="hci-ver" class="campo-texto version" type="text" placeholder="Versión" maxlength="12" autocapitalize="characters">
+    </div>
+    <p id="hci-estado" class="pista"></p>
+    <div id="hci-previa" class="cita-previa" hidden></div>
+    <div class="acciones">
+      <button id="hci-cancelar">Cancelar</button>
+      <span></span>
+      <button id="hci-insertar" class="principal">Insertar</button>
+    </div>
+  </section>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
   <script src="nube.js"></script>
+  <script src="refs.js"></script>
   <script src="apuntes.js"></script>
 </body>
 </html>

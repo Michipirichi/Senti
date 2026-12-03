@@ -101,7 +101,7 @@
 .colores-carpeta button.activo { border-color: var(--r-tx); }
 .acciones .peligro { background: color-mix(in srgb, #e0798f 25%, var(--r-s2)); color: #93384f; }
 .enlace-doc { display: block; margin: 4px 2px 4px; color: var(--r-acc); font-weight: 700; text-decoration: none; }
-#hoja-carpeta .hoja-titulo, #hoja-apunte .hoja-titulo { text-transform: none; letter-spacing: 0; font-size: 1.05rem; color: var(--r-tx); }
+#hoja-carpeta .hoja-titulo, #hoja-apunte .hoja-titulo, #hoja-cita .hoja-titulo { text-transform: none; letter-spacing: 0; font-size: 1.05rem; color: var(--r-tx); }
 .barra-formato button:disabled { opacity: .35; }
 
 /* Tarjeta de Planes de estudio dentro de Apuntes */
@@ -155,3 +155,27 @@
   font-size: .85em; font-weight: 700; cursor: pointer; user-select: none; -webkit-user-select: none;
 }
 .barra-formato .b-minuto { color: var(--r-acc); }
+
+/* Citas colapsables */
+.ed-texto .cita, .cita {
+  display: block; margin: 8px 0; border-radius: 12px; overflow: hidden;
+  background: color-mix(in srgb, var(--k0) 18%, var(--r-s2)); border-left: 4px solid var(--k0);
+  user-select: none; -webkit-user-select: none;
+}
+.cita-cab {
+  display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent;
+  padding: 8px 10px; text-align: left; font: inherit; font-weight: 700; font-size: .92rem; color: var(--r-acc); cursor: pointer;
+}
+.cita-cab .flecha { width: 16px; height: 16px; flex: none; transition: transform .2s; }
+.cita.abierta .cita-cab .flecha { transform: rotate(90deg); }
+.cita-cab .ver { font-weight: 600; font-size: .8rem; color: var(--r-mu); }
+.cita-cab .quitar { margin-left: auto; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--r-mu); }
+.cita-cab .quitar svg { width: 14px; height: 14px; }
+.cita-txt { display: none; padding: 0 12px 10px 14px; font-family: Georgia, serif; font-style: italic; line-height: 1.6; color: var(--r-tx); user-select: text; -webkit-user-select: text; }
+.cita.abierta .cita-txt { display: block; }
+.cita-txt sup { font-family: var(--f-ui); font-style: normal; font-weight: 700; font-size: .62em; color: var(--r-acc); margin: 0 2px 0 4px; }
+.fila-cita { display: grid; grid-template-columns: 1fr 96px; gap: 8px; }
+.fila-cita .campo-texto { margin-bottom: 4px; }
+.cita-previa { max-height: 150px; overflow: auto; font-family: Georgia, serif; font-style: italic; font-size: .92rem; line-height: 1.5;
+  background: var(--r-bg); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.barra-formato .b-cita { color: var(--r-acc); }

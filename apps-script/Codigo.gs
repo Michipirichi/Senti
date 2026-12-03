@@ -16,7 +16,7 @@
  *    en carpetas, y trae a la app lo que edites directamente en Docs.
  */
 
-const VERSION_API = 8;
+const VERSION_API = 9;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -464,6 +464,7 @@ function comentarioDrive_(metodo, docId, comId, cuerpo) {
  *    Los apuntes sin carpeta van como Docs separados.
  *    Formatos que se conservan: títulos, listas, negrita, cursiva y fucsia.
  *    Las marcas de minuto del video quedan como enlaces a YouTube en ese segundo.
+ *    Las citas quedan como «Referencia (Versión): “texto”», con la referencia enlazada a BibleGateway.
  *    Las pestañas usan el servicio avanzado "Google Docs API" (hay que activarlo una vez).
  * ===================================================================== */
 const COLUMNAS_CARPETAS = ['Id', 'Nombre', 'Color', 'Tipo', 'Dentro de', 'Orden', 'Carpeta Drive', 'Actualizado', 'Borrado',
@@ -782,6 +783,19 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
   (bloques || []).forEach(bl => {
     const texto = (bl.r || []).map(r => r[0]).join('');
     let p;
+    if (bl.t === 'c') {
+      // Cita: «Mateo 11:28 (NTV): “texto”» — la referencia en negrita con enlace a BibleGateway, el texto en cursiva
+      const cab = bl.ref + (bl.v ? ' (' + bl.v + ')' : '');
+      const cuerpoCita = '“' + texto + '”';
+      p = parrafo(cab + ': ' + cuerpoCita);
+      p.setHeading(H.NORMAL);
+      const tx = p.editAsText();
+      tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null);
+      tx.setBold(0, cab.length - 1, true);
+      tx.setLinkUrl(0, cab.length - 1, enlaceCita_(bl.ref, bl.v));
+      tx.setItalic(cab.length + 2, cab.length + 1 + cuerpoCita.length, true);
+      return;
+    }
     if (bl.t === 'ul' || bl.t === 'ol') {
       p = cuerpo.appendListItem(texto || ' ');
       p.setGlyphType(bl.t === 'ol' ? DocumentApp.GlyphType.NUMBER : DocumentApp.GlyphType.BULLET);
@@ -818,6 +832,11 @@ function enlaceMinuto_(video, idYT, seg) {
   if (idYT) return 'https://youtu.be/' + idYT + '?t=' + seg;
   return String(video).replace(/#.*$/, '') + '#t=' + seg;
 }
+// Enlace para leer la cita en BibleGateway, en la versión que se citó (la RV 1909 allí se llama RVA)
+function enlaceCita_(ref, ver) {
+  const v = !ver || ver === 'RV 1909' ? 'RVA' : String(ver).replace(/\s+/g, '');
+  return 'https://www.biblegateway.com/passage/?search=' + encodeURIComponent(ref) + '&version=' + encodeURIComponent(v);
+}
 function segundos_(texto) {
   return String(texto).trim().split(':').map(Number).reduce((s, n) => s * 60 + (n || 0), 0);
 }
@@ -844,6 +863,17 @@ function leerBloques_(cuerpo) {
     }
     const tx = el.editAsText();
     const texto = tx.getText();
+    // ¿es una cita? (empieza con un enlace a BibleGateway)
+    const enlace0 = texto ? String(tx.getLinkUrl(0) || '') : '';
+    if (t === 'p' && /biblegateway\.com\/passage/.test(enlace0)) {
+      const ref = decodeURIComponent((enlace0.match(/[?&]search=([^&]+)/) || [])[1] || '').replace(/\+/g, ' ');
+      let ver = decodeURIComponent((enlace0.match(/[?&]version=([^&]+)/) || [])[1] || '');
+      if (ver === 'RVA') ver = 'RV 1909';
+      const i = texto.indexOf(': ');
+      const cuerpoCita = (i >= 0 ? texto.slice(i + 2) : texto).trim().replace(/^[“"]/, '').replace(/[”"]$/, '');
+      bloques.push({ t: 'c', ref: ref, v: ver, r: [[cuerpoCita, '']] });
+      continue;
+    }
     const r = [];
     if (texto) {
       const cortes = tx.getTextAttributeIndices();

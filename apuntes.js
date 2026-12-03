@@ -58,9 +58,25 @@ function runsHTML(r) {
     return h;
   }).join("");
 }
+// Cita bíblica colapsable: { t: 'c', ref: 'Mateo 11:28', v: 'NTV', r: [[texto, '']] }
+const escAttr = (x) => esc(String(x || "")).replace(/"/g, "&quot;");
+const ICONO_FLECHA = '<svg class="flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+const ICONO_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function htmlCita(ref, v, texto) {
+  return `<div class="cita" contenteditable="false" data-ref="${escAttr(ref)}" data-v="${escAttr(v)}">` +
+    `<div class="cita-cab" role="button" aria-label="Abrir o cerrar la cita">${ICONO_FLECHA}<span>${esc(ref)}</span>` +
+    (v ? `<span class="ver">· ${esc(v)}</span>` : "") +
+    `<span class="quitar" role="button" aria-label="Quitar la cita">${ICONO_X}</span></div>` +
+    `<div class="cita-txt">${esc(texto)}</div></div>`;
+}
 function bloquesAHTML(bloques) {
   let s = "", lista = null;
   (bloques || []).forEach(b => {
+    if (b.t === "c") {
+      if (lista) { s += `</${lista}>`; lista = null; }
+      s += htmlCita(b.ref, b.v, (b.r || []).map(r => r[0]).join(""));
+      return;
+    }
     if (b.t === "ul" || b.t === "ol") {
       if (lista !== b.t) { if (lista) s += `</${lista}>`; s += `<${b.t}>`; lista = b.t; }
       s += `<li>${runsHTML(b.r) || "<br>"}</li>`;
@@ -116,6 +132,12 @@ function htmlABloques(raiz) {
     const cerrar = () => { if (actual) { out.push(actual); actual = null; } };
     cont.childNodes.forEach(n => {
       const tag = n.nodeType === 1 ? n.tagName : "";
+      if (n.nodeType === 1 && n.classList.contains("cita")) {
+        cerrar();
+        const tx = n.querySelector(".cita-txt");
+        out.push({ t: "c", ref: n.dataset.ref || "", v: n.dataset.v || "", r: [[tx ? tx.textContent : "", ""]] });
+        return;
+      }
       if (n.nodeType === 3 || (n.nodeType === 1 && !BLOQUE.has(tag))) {
         if (!actual) actual = { t: "p", r: [] };
         if (tag === "BR") { cerrar(); return; }
@@ -142,6 +164,7 @@ function htmlABloques(raiz) {
   // los saltos de línea dentro de un bloque se convierten en bloques aparte
   const final = [];
   out.forEach(b => {
+    if (b.t === "c") { final.push(b); return; }
     const r = b.r.slice();
     while (r.length && /\n$/.test(r[r.length - 1][0])) { r[r.length - 1][0] = r[r.length - 1][0].replace(/\n+$/, ""); if (!r[r.length - 1][0]) r.pop(); }
     let act = { t: b.t, r: [] };
@@ -158,7 +181,7 @@ function htmlABloques(raiz) {
   while (final.length && !final[final.length - 1].r.length) final.pop();
   return final;
 }
-const textoPlano = (bloques) => (bloques || []).map(b => (b.r || []).map(r => r[0]).join("")).join(" ").replace(/\s+/g, " ").trim();
+const textoPlano = (bloques) => (bloques || []).map(b => (b.t === "c" ? b.ref + " " : "") + (b.r || []).map(r => r[0]).join("")).join(" ").replace(/\s+/g, " ").trim();
 
 // ---------- Sincronización con Google ----------
 let tSync = null, sincronizando = false, otraVez = false, avisado = false;
@@ -475,7 +498,7 @@ function pintarTipo() {
 }
 document.querySelectorAll("#hc-tipo button").forEach(b => b.addEventListener("click", () => { hojaC.tipo = b.dataset.tipo; pintarTipo(); }));
 document.querySelectorAll("#hc-modo button").forEach(b => b.addEventListener("click", () => { hojaC.modo = b.dataset.modo; hojaC.modoElegido = true; pintarTipo(); }));
-function cerrarHojas() { ["velo", "hoja-carpeta", "hoja-apunte"].forEach(x => $(x).hidden = true); }
+function cerrarHojas() { ["velo", "hoja-carpeta", "hoja-apunte", "hoja-cita"].forEach(x => $(x).hidden = true); }
 $("velo").addEventListener("click", cerrarHojas);
 $("hc-cancelar").addEventListener("click", cerrarHojas);
 $("hc-guardar").addEventListener("click", () => {
@@ -753,6 +776,111 @@ function insertarMinuto() {
   ed.focus();
 }
 
+// ---------- Citas bíblicas colapsables ----------
+let citaRango = null, citaTexto = "", bibliaRV = null, citaListaTexto = "";
+async function textoBiblia(refs) {
+  if (!bibliaRV) { try { bibliaRV = await dbLeer("rv1909-v1"); } catch (e) {} }
+  if (!bibliaRV) return null;
+  const partes = [];
+  let varios = refs.length > 1 || refs.some(r => r.v1 == null || r.v2 !== r.v1 || r.c2 !== r.c1);
+  refs.forEach(r => {
+    const libro = bibliaRV[r.b];
+    if (!libro) return;
+    const c2 = r.c2 || r.c1;
+    for (let c = r.c1; c <= c2; c++) {
+      const vs = libro[c];
+      if (!vs) continue;
+      const desde = c === r.c1 && r.v1 ? r.v1 : 1;
+      const hasta = c === c2 && r.v2 ? r.v2 : vs.length - 1;
+      for (let v = desde; v <= hasta; v++) if (vs[v]) partes.push((varios ? v + " " : "") + vs[v]);
+    }
+  });
+  return partes.join(" ");
+}
+function abrirHojaCita() {
+  const ed = $("ed-texto"), sel = getSelection();
+  citaRango = sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+  citaTexto = citaRango ? citaRango.toString().trim() : "";
+  $("hci-ref").value = "";
+  $("hci-ayuda").textContent = citaTexto
+    ? "Se colapsará el texto que seleccionaste. Escribe su referencia y la versión."
+    : "Escribe la referencia y se traerá el texto de la Reina-Valera 1909. Para usar otra versión, pega el versículo, selecciónalo y toca este botón.";
+  $("hci-ver").value = citaTexto ? (localStorage.getItem("miDiario.apuntes.version") || "NTV") : "RV 1909";
+  $("hci-ver").disabled = !citaTexto;
+  $("hci-estado").textContent = "";
+  $("hci-previa").hidden = true;
+  citaListaTexto = "";
+  $("velo").hidden = false; $("hoja-cita").hidden = false;
+  setTimeout(() => $("hci-ref").focus(), 60);
+}
+let tRef;
+$("hci-ref").addEventListener("input", () => { clearTimeout(tRef); tRef = setTimeout(revisarRef, 250); });
+async function revisarRef() {
+  const txt = $("hci-ref").value.trim();
+  citaListaTexto = "";
+  $("hci-previa").hidden = true;
+  if (!txt) { $("hci-estado").textContent = ""; return; }
+  const p = Refs.parse(txt);
+  if (!p.refs.length || p.errores.length) { $("hci-estado").textContent = "No entiendo esa cita. Escríbela así: Mt 11:28 o Juan 3:16-18"; return; }
+  $("hci-estado").textContent = "✓ " + p.refs.map(Refs.formato).join("; ");
+  if (citaTexto) return;
+  const t = await textoBiblia(p.refs);
+  if (t == null) { $("hci-estado").textContent += " · Abre la Biblia una vez para descargar el texto"; return; }
+  citaListaTexto = t;
+  $("hci-previa").textContent = t || "No encontré esos versículos.";
+  $("hci-previa").hidden = false;
+}
+$("hci-cancelar").addEventListener("click", cerrarHojas);
+$("hci-insertar").addEventListener("click", async () => {
+  await revisarRef();
+  const p = Refs.parse($("hci-ref").value.trim());
+  if (!p.refs.length || p.errores.length) { $("hci-ref").focus(); return; }
+  const texto = citaTexto || citaListaTexto;
+  if (!texto) { aviso("No tengo el texto de esa cita todavía"); return; }
+  const ref = p.refs.map(Refs.formato).join("; ");
+  const ver = citaTexto ? $("hci-ver").value.trim().toUpperCase() : "RV 1909";
+  if (citaTexto && ver) try { localStorage.setItem("miDiario.apuntes.version", ver); } catch (e) {}
+  cerrarHojas();
+  tomarFoto();
+  const ed = $("ed-texto");
+  ed.focus();
+  let r = citaRango;
+  if (!r || !ed.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
+  if (citaTexto) r.deleteContents();
+  const tmp = document.createElement("div");
+  tmp.innerHTML = htmlCita(ref, ver, texto);
+  const cita = tmp.firstChild;
+  r.insertNode(cita);
+  // una línea después de la cita para seguir escribiendo
+  let sig = cita.nextSibling;
+  if (!sig || (sig.nodeType === 3 && !sig.nodeValue.trim() && !sig.nextSibling)) {
+    const linea = document.createElement("div");
+    linea.appendChild(document.createElement("br"));
+    cita.after(linea);
+    sig = linea;
+  }
+  const s = getSelection(), dr = document.createRange();
+  dr.setStart(sig, 0); dr.collapse(true);
+  s.removeAllRanges(); s.addRange(dr);
+  editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 500);
+  tomarFoto();
+});
+// abrir/cerrar y quitar citas
+$("ed-texto").addEventListener("click", (e) => {
+  const cita = e.target.closest(".cita");
+  if (!cita) return;
+  e.preventDefault();
+  if (e.target.closest(".quitar")) {
+    tomarFoto();
+    cita.remove();
+    editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 500);
+    tomarFoto();
+    aviso("Cita quitada · puedes deshacer con ↶");
+    return;
+  }
+  if (e.target.closest(".cita-cab")) cita.classList.toggle("abierta");
+});
+
 // ---------- Deshacer y rehacer ----------
 // Se guardan "fotos" del texto (con la posición del cursor) mientras escribes y antes de cada formato.
 let historial = [], posHist = -1, tFoto = null;
@@ -822,6 +950,7 @@ function comando(cmd) {
   if (cmd === "rehacer") return moverHistorial(1);
   $("ed-texto").focus();
   tomarFoto();
+  if (cmd === "cita") { abrirHojaCita(); return; }
   if (cmd === "minuto") { insertarMinuto(); editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 700); tomarFoto(); return; }
   if (cmd === "fucsia") {
     const fuc = getComputedStyle(document.documentElement).getPropertyValue("--fucsia").trim();
