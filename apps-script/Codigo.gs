@@ -18,7 +18,7 @@
  *  - Lista tus libros (PDF y EPUB) de "Mi Diario/Libros" y se los pasa a la app.
  */
 
-const VERSION_API = 20;
+const VERSION_API = 21;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -672,7 +672,7 @@ function sincronizarApuntes_(d) {
     apuntes[id] = { ti: String(a.ti || 'Sin título').slice(0, 120), ca: String(a.ca || ''), o: Number(a.o) || 0, v: String(a.v || ''),
       doc: prev ? prev.doc : '', tab: prev ? prev.tab : '', huella: prev ? prev.huella : '',
       t: Number(a.t) || Date.now(), escrito: prev ? prev.escrito : 0, borrado: !!a.borrado };
-    if (a.b) entrante[id] = a.b;
+    if (a.b) entrante[id] = normalizarBloques_(a.b);
   });
 
   const leerActual = (a) => {
@@ -850,7 +850,32 @@ function sincronizarApuntes_(d) {
  * b = negrita, i = cursiva; color f/r/l/d/p/m (fucsia, rosa, lila, denim, polar, menta);
  * tamaño s (pequeña) o g (grande); t = minuto del video. Si viene titulo, va arriba con estilo "Título".
  */
+
+// Citas dentro del texto: un "run" con sus datos en el tercer elemento.
+//   bíblica  ["Mateo 11:28", "c", { v, x }]  → en Docs: «Mateo 11:28 (NTV): “texto”» dentro de la frase
+//   de autor ["C. S. Lewis", "a", { x, l, id, lu, p, c }] → en Docs: el nombre en la frase y la cita en un párrafo
+//   aparte, justo después: «“texto” — C. S. Lewis» (con el libro enlazado si viene de Libros)
+const URL_AUTOR_ = 'https://michipirichi.github.io/miDiario/#cita-autor';
+function datosCita_(o) { const d = {}; if (o.v) d.v = String(o.v); d.x = String(o.x || ''); return d; }
+function datosAutor_(o) {
+  const d = { x: String(o.x || '') };
+  ['l', 'id', 'lu', 'p'].forEach(k => { if (o[k]) d[k] = String(o[k]); });
+  if (Number(o.c)) d.c = Number(o.c);
+  return d;
+}
+// los apuntes antiguos tienen la cita como bloque aparte
+function normalizarBloques_(bloques) {
+  return (bloques || []).map(b => {
+    const x = (b.r || []).map(r => r[0]).join('');
+    if (b.t === 'c') return { t: 'p', r: [[String(b.ref || 'Cita'), 'c', datosCita_({ v: b.v, x: x })]] };
+    if (b.t === 'q') return { t: 'p', r: [[String(b.l || 'Libro'), 'a', datosAutor_({ x: x, l: b.l, id: b.id, lu: b.lu, c: b.c, p: b.p })]] };
+    return b;
+  });
+}
+const textoRun_ = (r) => r[1] === 'c' && r[2] ? r[0] + (r[2].v ? ' (' + r[2].v + ')' : '') + ': “' + (r[2].x || '') + '”' : String(r[0] || '');
+
 function escribirBloques_(cuerpo, bloques, titulo, video) {
+  bloques = normalizarBloques_(bloques);
   const idVideo = idYouTube_(video);
   cuerpo.clear();
   const H = DocumentApp.ParagraphHeading;
@@ -864,45 +889,8 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
     p.setHeading(H.TITLE);
   }
   (bloques || []).forEach(bl => {
-    const texto = (bl.r || []).map(r => r[0]).join('');
+    const texto = (bl.r || []).map(textoRun_).join('');
     let p;
-    if (bl.t === 'c') {
-      // Cita: «Mateo 11:28 (NTV): “texto”» — solo la referencia es enlace (rosada y en cursiva),
-      // la versión va chica y gris, y el texto siempre en cursiva y sin negrita
-      const ver = bl.v ? ' (' + bl.v + ')' : '';
-      const cab = bl.ref + ver;
-      const cuerpoCita = '“' + texto + '”';
-      p = parrafo(cab + ': ' + cuerpoCita);
-      p.setHeading(H.NORMAL);
-      const tx = p.editAsText();
-      const largo = cab.length + 2 + cuerpoCita.length;
-      tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null); tx.setUnderline(false); tx.setFontSize(TAMANOS_.n);
-      const finRef = bl.ref.length - 1;
-      tx.setLinkUrl(0, finRef, enlaceCita_(bl.ref, bl.v));
-      tx.setItalic(0, finRef, true);
-      tx.setForegroundColor(0, finRef, COLOR_REF_CITA);
-      tx.setUnderline(0, finRef, true);
-      if (ver) { tx.setForegroundColor(bl.ref.length, cab.length - 1, COLOR_VERSION_CITA); tx.setFontSize(bl.ref.length, cab.length - 1, TAMANOS_.s); }
-      tx.setItalic(cab.length + 2, largo - 1, true);
-      return;
-    }
-    if (bl.t === 'q') {
-      // Cita de un libro: «“texto” — Libro · Pág. 12»; el libro enlaza a su archivo en Drive
-      const cuerpoQ = '“' + texto + '”', libroQ = String(bl.l || 'Libro'), lugarQ = bl.lu ? ' · ' + bl.lu : '';
-      p = parrafo(cuerpoQ + ' — ' + libroQ + lugarQ);
-      p.setHeading(H.NORMAL);
-      const tx = p.editAsText();
-      tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null); tx.setUnderline(false); tx.setFontSize(TAMANOS_.n);
-      tx.setItalic(0, cuerpoQ.length - 1, true);
-      const iL = cuerpoQ.length + 3, fL = iL + libroQ.length - 1;
-      tx.setLinkUrl(iL, fL, enlaceLibro_(bl));
-      tx.setItalic(iL, fL, true);
-      tx.setForegroundColor(iL, fL, COLORES_SUBRAYADO_[Number(bl.c) || 0] || COLOR_REF_CITA);
-      tx.setUnderline(iL, fL, true);
-      tx.setForegroundColor(cuerpoQ.length, iL - 1, COLOR_VERSION_CITA);
-      if (lugarQ) { tx.setForegroundColor(fL + 1, fL + lugarQ.length, COLOR_VERSION_CITA); tx.setFontSize(fL + 1, fL + lugarQ.length, TAMANOS_.s); }
-      return;
-    }
     if (bl.t === 'ul' || bl.t === 'ol') {
       p = cuerpo.appendListItem(texto || ' ');
       p.setGlyphType(bl.t === 'ol' ? DocumentApp.GlyphType.NUMBER : DocumentApp.GlyphType.BULLET);
@@ -916,7 +904,30 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
     const esTitulo = bl.t === 'h' || bl.t === 'h3';
     if (!esTitulo) tx.setFontSize(TAMANOS_.n);
     let pos = 0;
-    (bl.r || []).forEach(([x, fl]) => {
+    const autores = [];
+    (bl.r || []).forEach((run) => {
+      let [x, fl] = run;
+      if (fl === 'c' && run[2]) {
+        // cita bíblica: la referencia es enlace rosado; la versión, chica y gris; el texto, en cursiva
+        const d = run[2], largo = textoRun_(run).length, finRef = pos + x.length - 1;
+        tx.setBold(pos, pos + largo - 1, false);
+        tx.setLinkUrl(pos, finRef, enlaceCita_(x, d.v));
+        tx.setItalic(pos, finRef, true); tx.setUnderline(pos, finRef, true); tx.setForegroundColor(pos, finRef, COLOR_REF_CITA);
+        if (d.v) { const fv = finRef + d.v.length + 3; tx.setForegroundColor(finRef + 1, fv, COLOR_VERSION_CITA); if (!esTitulo) tx.setFontSize(finRef + 1, fv, TAMANOS_.s); }
+        tx.setItalic(pos + largo - (d.x || '').length - 2, pos + largo - 1, true);
+        pos += largo;
+        return;
+      }
+      if (fl === 'a' && run[2]) {
+        // cita de un autor: el nombre en la frase; la cita va en el párrafo de abajo
+        const fin = pos + x.length - 1;
+        tx.setLinkUrl(pos, fin, URL_AUTOR_);
+        tx.setItalic(pos, fin, true); tx.setUnderline(pos, fin, true); tx.setBold(pos, fin, false);
+        tx.setForegroundColor(pos, fin, COLORES_SUBRAYADO_[Number(run[2].c) || 0] || COLOR_REF_CITA);
+        autores.push([x, run[2]]);
+        pos = fin + 1;
+        return;
+      }
       if (!x) return;
       const fin = pos + x.length - 1;
       fl = fl || '';
@@ -930,6 +941,28 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
         ? 'https://drive.google.com/file/d/' + encodeURIComponent(video.slice(6)) + '/view#t=' + encodeURIComponent(x)   // marca de página del libro
         : enlaceMinuto_(video, idVideo, segundos_(x)));   // marca de minuto
       pos = fin + 1;
+    });
+    autores.forEach(([nombre, d]) => {
+      const cuerpoQ = '“' + (d.x || '') + '”';
+      const libro = d.id ? String(d.l || 'Libro') : '';
+      const quien = d.id && nombre === d.l ? '' : nombre;
+      const lugar = d.id && d.lu ? ' · ' + d.lu : '';
+      const q = cuerpo.appendParagraph(cuerpoQ + ' — ' + quien + (quien && libro ? ', ' : '') + libro + lugar);
+      q.setHeading(H.NORMAL);
+      q.setIndentStart(18); q.setIndentFirstLine(18);
+      const t2 = q.editAsText();
+      t2.setBold(false); t2.setItalic(false); t2.setUnderline(false); t2.setFontSize(TAMANOS_.n); t2.setForegroundColor(null);
+      t2.setItalic(0, cuerpoQ.length - 1, true);
+      let i = cuerpoQ.length;
+      t2.setForegroundColor(i, i + 2, COLOR_VERSION_CITA);
+      i += 3;
+      if (quien) { t2.setLinkUrl(i, i + quien.length - 1, URL_AUTOR_); t2.setForegroundColor(i, i + quien.length - 1, COLOR_VERSION_CITA); t2.setUnderline(i, i + quien.length - 1, false); i += quien.length + (libro ? 2 : 0); }
+      if (libro) {
+        const fL = i + libro.length - 1;
+        t2.setLinkUrl(i, fL, enlaceLibro_(d)); t2.setItalic(i, fL, true); t2.setUnderline(i, fL, true);
+        t2.setForegroundColor(i, fL, COLORES_SUBRAYADO_[Number(d.c) || 0] || COLOR_REF_CITA);
+        if (lugar) { t2.setForegroundColor(fL + 1, fL + lugar.length, COLOR_VERSION_CITA); t2.setFontSize(fL + 1, fL + lugar.length, TAMANOS_.s); }
+      }
     });
   });
   // si el apunte empieza con una lista, queda un párrafo vacío arriba: se quita
@@ -996,7 +1029,7 @@ function importarApunte_(d) {
 /** Devuelve { b: bloques, titulo } — el título es el primer párrafo con estilo "Título", si existe. */
 function leerBloques_(cuerpo, cualquierColor) {
   const H = DocumentApp.ParagraphHeading;
-  const bloques = [];
+  const bloques = [], autoresPendientes = [];
   let titulo = '';
   for (let i = 0; i < cuerpo.getNumChildren(); i++) {
     const el = cuerpo.getChild(i);
@@ -1016,51 +1049,78 @@ function leerBloques_(cuerpo, cualquierColor) {
     }
     const tx = el.editAsText();
     const texto = tx.getText();
-    // ¿es una cita? (empieza con un enlace a BibleGateway)
-    const enlace0 = texto ? String(tx.getLinkUrl(0) || '') : '';
-    if (t === 'p' && /biblegateway\.com\/passage/.test(enlace0)) {
-      const ref = decodeURIComponent((enlace0.match(/[?&]search=([^&]+)/) || [])[1] || '').replace(/\+/g, ' ');
-      let ver = decodeURIComponent((enlace0.match(/[?&]version=([^&]+)/) || [])[1] || '');
-      if (ver === 'RVA') ver = 'RV 1909';
-      const i = texto.indexOf(': ');
-      const cuerpoCita = (i >= 0 ? texto.slice(i + 2) : texto).trim().replace(/^[“"]/, '').replace(/[”"]$/, '');
-      bloques.push({ t: 'c', ref: ref, v: ver, r: [[cuerpoCita, '']] });
-      continue;
-    }
-    // ¿es una cita de un libro? («“texto” — Libro · Pág. 12», con el libro enlazado a Drive)
+    // ¿es el párrafo de una cita de autor? («“texto” — Nombre», o «— Libro · lugar» con el libro enlazado a Drive)
     if (t === 'p' && /^[“"]/.test(texto) && texto.indexOf('” — ') > 0) {
-      const k = texto.lastIndexOf('” — ');
-      const url = String(tx.getLinkUrl(k + 4) || '');
-      const m = url.match(/drive\.google\.com\/file\/d\/([^/?#]+)/);
-      if (m) {
-        const resto = texto.slice(k + 4), sep = resto.indexOf(' · ');
-        const frag = decodeURIComponent((url.split('#midiario=')[1] || ''));
-        const datos = {};
-        frag.split('&').forEach(par => { const i = par.indexOf(':'); if (i > 0) datos[par.slice(0, i)] = par.slice(i + 1); });
-        bloques.push({ t: 'q', l: sep >= 0 ? resto.slice(0, sep) : resto, lu: sep >= 0 ? resto.slice(sep + 3) : '', id: m[1],
-          c: Number(datos.c) || 0, p: datos.p || '', r: [[texto.slice(1, k), '']] });
+      const k = texto.lastIndexOf('” — '), ini = k + 4, src = texto.slice(ini);
+      let iL = -1, fL = -1, url = '', marca = false;
+      for (let j = ini; j < texto.length; j++) {
+        const u = String(tx.getLinkUrl(j) || '');
+        if (/drive\.google\.com\/file\/d\//.test(u)) { if (iL < 0) { iL = j; url = u; } fL = j; }
+        else if (u.indexOf('#cita-autor') >= 0) marca = true;
+      }
+      if (iL >= 0 || marca) {
+        const d = { x: texto.slice(1, k) };
+        let nombre = src.trim();
+        if (iL >= 0) {
+          const m = url.match(/drive\.google\.com\/file\/d\/([^/?#]+)/);
+          const datos = {};
+          decodeURIComponent(url.split('#midiario=')[1] || '').split('&').forEach(par => { const i = par.indexOf(':'); if (i > 0) datos[par.slice(0, i)] = par.slice(i + 1); });
+          d.l = texto.slice(iL, fL + 1); d.id = m ? m[1] : ''; d.c = Number(datos.c) || 0; d.p = datos.p || '';
+          d.lu = texto.slice(fL + 1).replace(/^\s*·\s*/, '').trim();
+          nombre = texto.slice(ini, iL).replace(/,\s*$/, '').trim() || d.l;
+        }
+        if (autoresPendientes.length) {
+          const dueño = autoresPendientes.shift();
+          Object.assign(dueño, d);
+        } else {
+          bloques.push({ t: 'p', r: [[nombre, 'a', d]] });
+        }
         continue;
       }
     }
     const r = [];
     if (texto) {
       const cortes = tx.getTextAttributeIndices();
-      cortes.forEach((ini, j) => {
+      let salto = 0;   // hasta dónde ya se leyó (una cita bíblica ocupa varios tramos)
+      cortes.forEach((ini0, j) => {
         const fin = j + 1 < cortes.length ? cortes[j + 1] : texto.length;
-        if (fin <= ini) return;
-        const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
+        if (fin <= salto) return;
+        const ini = Math.max(ini0, salto);
         const enlace = String(tx.getLinkUrl(ini) || '');
+        if (/biblegateway\.com\/passage/.test(enlace) && ini === ini0) {
+          // cita bíblica: «Ref (Versión): “texto”»
+          const ref = texto.slice(ini, fin);
+          const resto = texto.slice(fin);
+          const mv = resto.match(/^ \(([^)]{1,15})\)/);
+          let ver = mv ? mv[1] : decodeURIComponent((enlace.match(/[?&]version=([^&]+)/) || [])[1] || '');
+          if (ver === 'RVA') ver = 'RV 1909';
+          const tras = resto.slice(mv ? mv[0].length : 0);
+          const mx = tras.match(/^:\s*[“"]([\s\S]*?)[”"]/);
+          r.push([ref, 'c', datosCita_({ v: ver, x: mx ? mx[1] : '' })]);
+          salto = fin + (mv ? mv[0].length : 0) + (mx ? mx[0].length : 0);
+          return;
+        }
+        if (enlace.indexOf('#cita-autor') >= 0) {
+          const d = { x: '' };
+          r.push([texto.slice(ini, fin), 'a', d]);
+          autoresPendientes.push(d);
+          return;
+        }
+        const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
         const esMinuto = (/(youtu|facebook\.com|fb\.watch|drive\.google)/.test(enlace) && /[?&#]t=\d+/.test(enlace)) ||
           /drive\.google\.com\/file\/d\/[^#]+\/view#t=/.test(enlace);   // minuto del video o página del libro
         const tam = t !== 'p' && t !== 'ul' && t !== 'ol' ? null : tx.getFontSize(ini);
         const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + letraColor_(col, cualquierColor) +
           (tam && tam <= 9.5 ? 's' : tam && tam >= 13 ? 'g' : '');
         const x = texto.slice(ini, fin);
-        if (r.length && r[r.length - 1][1] === fl) r[r.length - 1][0] += x; else r.push([x, fl]);
+        const ult = r[r.length - 1];
+        if (ult && ult[1] === fl && !ult[2]) ult[0] += x; else r.push([x, fl]);
       });
     }
     bloques.push({ t: t, r: r });
   }
+  // los datos de las citas de autor quedan en el mismo orden que escribe el celular
+  bloques.forEach(b => (b.r || []).forEach(r => { if (r[1] === 'a') r[2] = datosAutor_(r[2]); }));
   return { b: bloques, titulo: titulo };
 }
 
@@ -1422,7 +1482,7 @@ function agregarCitaApunte_(d) {
   const doc = DocumentApp.openById(String(f[5]));
   const tab = String(f[9] || '');
   const cuerpo = cuerpoDe_(doc, tab);
-  const bloques = leerBloques_(cuerpo).b.concat([bloque]);
+  const bloques = leerBloques_(cuerpo).b.concat(normalizarBloques_([bloque]));
   escribirBloques_(cuerpo, bloques, tab ? null : String(f[1]), String(f[4] || ''));
   doc.saveAndClose();
   const t = Math.max((Number(f[6]) || 0) + 1, Date.now());

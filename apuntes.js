@@ -60,8 +60,10 @@ const LETRAS_COLOR = COLORES_TEXTO.map(c => c.k).join("");
 const colorDe = (fl) => [...(fl || "")].find(ch => LETRAS_COLOR.includes(ch)) || "";
 const tamanoDe = (fl) => (fl || "").includes("s") ? "s" : (fl || "").includes("g") ? "g" : "";
 function runsHTML(r) {
-  return (r || []).map(([x, fl]) => {
+  return (r || []).map(([x, fl, d]) => {
     fl = fl || "";
+    if (fl === "c") return htmlCitaIn(x, d);
+    if (fl === "a") return htmlCitaAutor(x, d);
     // los espacios al inicio o seguidos se conservan (sirven para sangrar)
     let h = fl.includes("t") ? esc(x) : esc(x).replace(/(^| ) /g, "$1\u00a0").replace(/(^|\u00a0) /g, "$1\u00a0");
     if (fl.includes("t")) return `<span class="min" contenteditable="false">${h}</span>`;
@@ -72,39 +74,41 @@ function runsHTML(r) {
     return h;
   }).join("");
 }
-// Cita bíblica colapsable: { t: 'c', ref: 'Mateo 11:28', v: 'NTV', r: [[texto, '']] }
+// Citas dentro del texto (son un "run" más del párrafo, con sus datos en el tercer elemento):
+//   bíblica: ["Mateo 11:28", "c", { v: "NTV", x: "texto" }]  → se abre dentro de la frase
+//   de un autor: ["C. S. Lewis", "a", { x: "texto", l: libro, id, lu: lugar, c: color, p: posición }]  → se abre debajo del párrafo
 const escAttr = (x) => esc(String(x || "")).replace(/"/g, "&quot;");
-const ICONO_FLECHA = '<svg class="flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
-const ICONO_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-function htmlCita(ref, v, texto) {
-  return `<div class="cita" contenteditable="false" data-ref="${escAttr(ref)}" data-v="${escAttr(v)}">` +
-    `<div class="cita-cab" role="button" aria-label="Abrir o cerrar la cita">${ICONO_FLECHA}<span class="ref">${esc(ref)}</span>` +
-    (v ? `<span class="ver">${esc(v)}</span>` : "") +
-    `<span class="quitar" role="button" aria-label="Quitar la cita">${ICONO_X}</span></div>` +
-    `<div class="cita-txt">${esc(texto)}</div></div>`;
-}
-// Cita de un libro (viene de un subrayado): el texto y abajo el libro con la página o capítulo
+const escA = escAttr;
 const COLORES_SUBRAYADO = ["#f3a0ad", "#bed1e3", "#92a1c3", "#cca1c9", "#bfdccf"];
-const escA = (s) => esc(String(s == null ? "" : s)).replace(/"/g, "&quot;");
-function htmlCitaLibro(b) {
-  const texto = (b.r || []).map(r => r[0]).join("");
-  return `<div class="cita-libro" contenteditable="false" data-l="${escA(b.l)}" data-id="${escA(b.id)}" data-lu="${escA(b.lu)}" data-c="${Number(b.c) || 0}" data-p="${escA(b.p)}" style="--cl:${COLORES_SUBRAYADO[Number(b.c) || 0]}">` +
-    `<div class="cl-txt">“${esc(texto)}”</div>` +
-    `<div class="cl-src"><span class="cl-libro" role="link">${esc(b.l || "Libro")}</span>${b.lu ? " · " + esc(b.lu) : ""}</div></div>`;
+function datosCita(o) { const d = {}; if (o.v) d.v = String(o.v); d.x = String(o.x || ""); return d; }
+function datosAutor(o) {
+  const d = { x: String(o.x || "") };
+  ["l", "id", "lu", "p"].forEach(k => { if (o[k]) d[k] = String(o[k]); });
+  if (Number(o.c)) d.c = Number(o.c);
+  return d;
+}
+function htmlCitaIn(ref, d) {
+  d = d || {};
+  return `<span class="ci" contenteditable="false" data-v="${escAttr(d.v)}" data-x="${escAttr(d.x)}">` +
+    `<span class="ref">${esc(ref)}</span>${d.v ? `<span class="ver">${esc(d.v)}</span>` : ""}` +
+    `<span class="cx">“${esc(d.x || "")}”</span><span class="quitar" role="button" aria-label="Quitar la cita">×</span></span>`;
+}
+function htmlCitaAutor(nombre, d) {
+  return `<span class="ca" contenteditable="false" data-d="${escAttr(JSON.stringify(datosAutor(d || {})))}" style="--cl:${COLORES_SUBRAYADO[Number((d || {}).c) || 0]}">` +
+    `<span class="ref">${esc(nombre)}</span></span>`;
+}
+// Los apuntes antiguos tienen la cita como bloque aparte: pasa a ser un párrafo con la cita adentro
+const textoDe = (b) => (b.r || []).map(r => r[0]).join("");
+function normalizar(bloques) {
+  return (bloques || []).map(b => {
+    if (b.t === "c") return { t: "p", r: [[b.ref || "Cita", "c", datosCita({ v: b.v, x: textoDe(b) })]] };
+    if (b.t === "q") return { t: "p", r: [[b.l || "Libro", "a", datosAutor({ x: textoDe(b), l: b.l, id: b.id, lu: b.lu, c: b.c, p: b.p })]] };
+    return b;
+  });
 }
 function bloquesAHTML(bloques) {
   let s = "", lista = null;
-  (bloques || []).forEach(b => {
-    if (b.t === "q") {
-      if (lista) { s += `</${lista}>`; lista = null; }
-      s += htmlCitaLibro(b);
-      return;
-    }
-    if (b.t === "c") {
-      if (lista) { s += `</${lista}>`; lista = null; }
-      s += htmlCita(b.ref, b.v, (b.r || []).map(r => r[0]).join(""));
-      return;
-    }
+  normalizar(bloques).forEach(b => {
     if (b.t === "ul" || b.t === "ol") {
       if (lista !== b.t) { if (lista) s += `</${lista}>`; s += `<${b.t}>`; lista = b.t; }
       s += `<li>${runsHTML(b.r) || "<br>"}</li>`;
@@ -158,6 +162,16 @@ function agregarRuns(nodo, r, esTitulo) {
       empujar(n.nodeValue.replace(/ /g, " "), fl);
     } else if (n.nodeType === 1) {
       if (n.tagName === "BR") { empujar("\n", ""); return; }
+      if (n.classList && n.classList.contains("ci")) {   // cita bíblica en la frase
+        r.push([(n.querySelector(".ref") || n).textContent, "c", datosCita({ v: n.dataset.v, x: n.dataset.x })]);
+        return;
+      }
+      if (n.classList && n.classList.contains("ca")) {   // cita de un autor
+        let d = {}; try { d = JSON.parse(n.dataset.d || "{}"); } catch (e) {}
+        r.push([(n.querySelector(".ref") || n).textContent, "a", datosAutor(d)]);
+        return;
+      }
+      if (n.classList && n.classList.contains("ca-abierta")) return;   // la cita abierta es solo para leer
       if (n.classList && n.classList.contains("min")) {   // marca de minuto del video
         r.push([n.textContent, "t"]);
         return;
@@ -184,26 +198,13 @@ function htmlABloques(raiz) {
   const csR = getComputedStyle(raiz);
   colorNormal = aRGB(csR.color);
   tamanoBase = parseFloat(csR.fontSize) || 16;
-  raiz.querySelectorAll(".cita").forEach(c => { if (c.parentNode !== raiz && !BLOQUE.has(c.parentNode.tagName)) sacarCita(c, raiz); });
   const out = [];
   const contenedor = (cont) => {
     let actual = null;
     const cerrar = () => { if (actual) { out.push(actual); actual = null; } };
     cont.childNodes.forEach(n => {
       const tag = n.nodeType === 1 ? n.tagName : "";
-      if (n.nodeType === 1 && n.classList.contains("cita-libro")) {
-        cerrar();
-        const tx = n.querySelector(".cl-txt");
-        out.push({ t: "q", l: n.dataset.l || "", id: n.dataset.id || "", lu: n.dataset.lu || "", c: Number(n.dataset.c) || 0, p: n.dataset.p || "",
-          r: [[tx ? tx.textContent.replace(/^“/, "").replace(/”$/, "") : "", ""]] });
-        return;
-      }
-      if (n.nodeType === 1 && n.classList.contains("cita")) {
-        cerrar();
-        const tx = n.querySelector(".cita-txt");
-        out.push({ t: "c", ref: n.dataset.ref || "", v: n.dataset.v || "", r: [[tx ? tx.textContent : "", ""]] });
-        return;
-      }
+      if (n.nodeType === 1 && n.classList.contains("ca-abierta")) return;   // cita de autor abierta: solo para leer
       if (n.nodeType === 3 || (n.nodeType === 1 && !BLOQUE.has(tag))) {
         if (!actual) actual = { t: "p", r: [] };
         if (tag === "BR") { cerrar(); return; }
@@ -230,11 +231,11 @@ function htmlABloques(raiz) {
   // los saltos de línea dentro de un bloque se convierten en bloques aparte
   const final = [];
   out.forEach(b => {
-    if (b.t === "c" || b.t === "q") { final.push(b); return; }
-    const r = b.r.slice();
+    const r = b.r.map(x => x.slice());
     while (r.length && /\n$/.test(r[r.length - 1][0])) { r[r.length - 1][0] = r[r.length - 1][0].replace(/\n+$/, ""); if (!r[r.length - 1][0]) r.pop(); }
     let act = { t: b.t, r: [] };
-    r.forEach(([x, fl]) => {
+    r.forEach(([x, fl, d]) => {
+      if (d) { act.r.push([x, fl, d]); return; }   // las citas no se cortan
       const partes = x.split("\n");
       partes.forEach((p, i) => {
         if (i > 0) { final.push(act); act = { t: b.t, r: [] }; }
@@ -247,7 +248,7 @@ function htmlABloques(raiz) {
   while (final.length && !final[final.length - 1].r.length) final.pop();
   return final;
 }
-const textoPlano = (bloques) => (bloques || []).map(b => (b.t === "c" ? b.ref + " " : b.t === "q" ? (b.l || "") + " " : "") + (b.r || []).map(r => r[0]).join("")).join(" ").replace(/\s+/g, " ").trim();
+const textoPlano = (bloques) => (bloques || []).map(b => (b.t === "c" ? b.ref + " " : b.t === "q" ? (b.l || "") + " " : "") + (b.r || []).map(r => r[0] + (r[2] && r[2].x ? " " + r[2].x : "")).join("")).join(" ").replace(/\s+/g, " ").trim();
 
 // ---------- Sincronización con Google ----------
 let tSync = null, sincronizando = false, otraVez = false, avisado = false;
@@ -1127,21 +1128,40 @@ async function textoBiblia(refs) {
   });
   return partes.join(" ");
 }
-function abrirHojaCita() {
+let modoCita = "b", citaAutorEditada = null;
+function ponerModoCita(m) {
+  modoCita = m;
+  document.querySelectorAll("#hci-modo button").forEach(x => x.classList.toggle("activo", x.dataset.m === m));
+  $("hci-bib").hidden = m !== "b";
+  $("hci-aut").hidden = m !== "a";
+  $("hci-insertar").textContent = citaAutorEditada ? "Guardar" : "Insertar";
+}
+document.querySelectorAll("#hci-modo button").forEach(x => x.addEventListener("click", () => {
+  ponerModoCita(x.dataset.m);
+  setTimeout(() => (x.dataset.m === "a" ? (citaTexto && !$("hci-nombre").value ? $("hci-nombre") : $("hci-texto")) : $("hci-ref")).focus(), 60);
+}));
+function abrirHojaCita(editarAutor) {
   const ed = $("ed-texto"), sel = getSelection();
-  citaRango = sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+  citaAutorEditada = editarAutor || null;
+  citaRango = !editarAutor && sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
   citaTexto = citaRango ? citaRango.toString().trim() : "";
   $("hci-ref").value = "";
   $("hci-ayuda").textContent = citaTexto
-    ? "Se colapsará el texto que seleccionaste. Escribe su referencia y la versión."
+    ? "El texto que seleccionaste quedará escondido en la cita. Escribe su referencia y la versión."
     : "Escribe la referencia y se traerá el texto de la Reina-Valera 1909. Para usar otra versión, pega el versículo, selecciónalo y toca este botón.";
   $("hci-ver").value = citaTexto ? (localStorage.getItem("miDiario.apuntes.version") || "NTV") : "RV 1909";
   $("hci-ver").disabled = !citaTexto;
   $("hci-estado").textContent = "";
   $("hci-previa").hidden = true;
   citaListaTexto = "";
+  let d = {};
+  if (editarAutor) { try { d = JSON.parse(editarAutor.dataset.d || "{}"); } catch (e) {} }
+  $("hci-nombre").value = editarAutor ? editarAutor.querySelector(".ref").textContent : "";
+  $("hci-texto").value = editarAutor ? d.x || "" : citaTexto;
+  $("hci-modo").hidden = !!editarAutor;
+  ponerModoCita(editarAutor ? "a" : modoCita);
   $("velo").hidden = false; $("hoja-cita").hidden = false;
-  setTimeout(() => $("hci-ref").focus(), 60);
+  setTimeout(() => (modoCita === "a" ? $("hci-nombre") : $("hci-ref")).focus(), 60);
 }
 let tRef;
 $("hci-ref").addEventListener("input", () => { clearTimeout(tRef); tRef = setTimeout(revisarRef, 250); });
@@ -1161,7 +1181,66 @@ async function revisarRef() {
   $("hci-previa").hidden = false;
 }
 $("hci-cancelar").addEventListener("click", cerrarHojas);
+// Si después de una cita escribes una coma o un punto, se quita el espacio que puse
+let espAuto = null;
+$("ed-texto").addEventListener("input", () => {
+  const n = espAuto;
+  espAuto = null;
+  if (!n || !n.isConnected || !/^\u00a0[,.;:!?)\]»”]/.test(n.nodeValue)) return;
+  n.nodeValue = n.nodeValue.slice(1);
+  const s = getSelection(), r = document.createRange();
+  r.setStart(n, n.nodeValue.length); r.collapse(true);
+  s.removeAllRanges(); s.addRange(r);
+});
+function marcarCambio() { editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 500); }
+// Pone una cita (span) donde estaba el cursor o en lugar del texto seleccionado, y deja el cursor después
+function insertarEnTexto(html) {
+  const ed = $("ed-texto");
+  ed.focus();
+  let r = citaRango;
+  if (!r || !ed.contains(r.startContainer)) {
+    r = document.createRange();
+    let ult = ed.lastElementChild;
+    if (ult && BLOQUE.has(ult.tagName) && ult.tagName !== "UL" && ult.tagName !== "OL") { r.selectNodeContents(ult); }
+    else { const div = document.createElement("div"); ed.appendChild(div); r.selectNodeContents(div); }
+    r.collapse(false);
+  }
+  if (citaTexto) r.deleteContents();
+  const tmp = document.createElement("span");
+  tmp.innerHTML = html;
+  const nodo = tmp.firstChild;
+  r.insertNode(nodo);
+  // un espacio después para seguir escribiendo en la misma línea
+  const sig = nodo.nextSibling;
+  let esp = sig && sig.nodeType === 3 && /^[\s\u00a0]/.test(sig.nodeValue) ? sig : null;
+  if (!esp) { esp = document.createTextNode("\u00a0"); nodo.after(esp); espAuto = esp; }
+  const prev = nodo.previousSibling;
+  if (prev && prev.nodeType === 3 && prev.nodeValue && !/[\s\u00a0]$/.test(prev.nodeValue)) prev.nodeValue += " ";
+  const s = getSelection(), dr = document.createRange();
+  dr.setStart(esp, 1); dr.collapse(true);
+  s.removeAllRanges(); s.addRange(dr);
+  return nodo;
+}
 $("hci-insertar").addEventListener("click", async () => {
+  if (modoCita === "a") {
+    const nombre = $("hci-nombre").value.trim(), texto = $("hci-texto").value.trim();
+    if (!nombre) { aviso("Escribe el nombre"); $("hci-nombre").focus(); return; }
+    if (!texto) { aviso("Escribe la cita"); $("hci-texto").focus(); return; }
+    cerrarHojas();
+    tomarFoto();
+    if (citaAutorEditada) {
+      let d = {}; try { d = JSON.parse(citaAutorEditada.dataset.d || "{}"); } catch (e) {}
+      d.x = texto;
+      citaAutorEditada.dataset.d = JSON.stringify(datosAutor(d));
+      citaAutorEditada.querySelector(".ref").textContent = nombre;
+      cerrarPanelAutor(citaAutorEditada); abrirPanelAutor(citaAutorEditada);
+      citaAutorEditada = null;
+    } else {
+      insertarEnTexto(htmlCitaAutor(nombre, { x: texto }));
+    }
+    marcarCambio(); tomarFoto();
+    return;
+  }
   await revisarRef();
   const p = Refs.parse($("hci-ref").value.trim());
   if (!p.refs.length || p.errores.length) { $("hci-ref").focus(); return; }
@@ -1172,44 +1251,72 @@ $("hci-insertar").addEventListener("click", async () => {
   if (citaTexto && ver) try { localStorage.setItem("miDiario.apuntes.version", ver); } catch (e) {}
   cerrarHojas();
   tomarFoto();
-  const ed = $("ed-texto");
-  ed.focus();
-  let r = citaRango;
-  if (!r || !ed.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
-  if (citaTexto) r.deleteContents();
-  const tmp = document.createElement("div");
-  tmp.innerHTML = htmlCita(ref, ver, texto);
-  const cita = tmp.firstChild;
-  r.insertNode(cita);
-  sacarCita(cita, ed);
-  // una línea después de la cita para seguir escribiendo
-  let sig = cita.nextSibling;
-  if (!sig || (sig.nodeType === 3 && !sig.nodeValue.trim() && !sig.nextSibling)) {
-    const linea = document.createElement("div");
-    linea.appendChild(document.createElement("br"));
-    cita.after(linea);
-    sig = linea;
-  }
-  const s = getSelection(), dr = document.createRange();
-  dr.setStart(sig, 0); dr.collapse(true);
-  s.removeAllRanges(); s.addRange(dr);
-  editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 500);
-  tomarFoto();
+  insertarEnTexto(htmlCitaIn(ref, datosCita({ v: ver, x: texto })));
+  marcarCambio(); tomarFoto();
 });
-// abrir/cerrar y quitar citas
+
+// Citas de autor: al tocar el nombre, la cita se abre debajo del párrafo (solo para leer)
+const bloqueDe = (n) => { const ed = $("ed-texto"); while (n && n.parentNode !== ed) n = n.parentNode; return n; };
+function panelDe(ca) { return ca.dataset.k ? $("ed-texto").querySelector(`.ca-abierta[data-k="${ca.dataset.k}"]`) : null; }
+function cerrarPanelAutor(ca) { const p = panelDe(ca); if (p) p.remove(); ca.classList.remove("abierta"); }
+function abrirPanelAutor(ca) {
+  let d = {}; try { d = JSON.parse(ca.dataset.d || "{}"); } catch (e) {}
+  if (!ca.dataset.k) ca.dataset.k = Math.random().toString(36).slice(2, 8);
+  const nombre = ca.querySelector(".ref").textContent;
+  const pan = document.createElement("div");
+  pan.className = "ca-abierta";
+  pan.contentEditable = "false";
+  pan.dataset.k = ca.dataset.k;
+  pan.style.setProperty("--cl", COLORES_SUBRAYADO[Number(d.c) || 0]);
+  const libro = d.id ? `<span class="cl-libro" role="link">${esc(d.l || "Libro")}</span>${d.lu ? " · " + esc(d.lu) : ""}` : "";
+  pan.innerHTML = `<div class="cl-txt">“${esc(d.x || "")}”</div><div class="cl-src"><span>— ${d.id && nombre === d.l ? libro : esc(nombre) + (libro ? ", " + libro : "")}</span>` +
+    `<span class="acc"><span class="editar" role="button" aria-label="Editar la cita">✎</span><span class="quitar" role="button" aria-label="Quitar la cita">×</span></span></div>`;
+  let ref = bloqueDe(ca);
+  if (!ref) return;
+  // la primera línea del apunte a veces no tiene su propio bloque: se busca dónde termina
+  const finDeLinea = (n) => n.nodeType === 1 && (BLOQUE.has(n.tagName) || n.tagName === "BR");
+  if (!(ref.nodeType === 1 && BLOQUE.has(ref.tagName))) {
+    while (ref.nextSibling && !finDeLinea(ref.nextSibling)) ref = ref.nextSibling;
+    if (ref.nextSibling && ref.nextSibling.tagName === "BR") ref = ref.nextSibling;
+  }
+  while (ref.nextSibling && ref.nextSibling.classList && ref.nextSibling.classList.contains("ca-abierta")) ref = ref.nextSibling;
+  ref.after(pan);
+  ca.classList.add("abierta");
+}
+function quitarCita(nodo, panel) {
+  tomarFoto();
+  if (panel) panel.remove();
+  nodo.remove();
+  marcarCambio(); tomarFoto();
+  aviso("Cita quitada · puedes deshacer con ↶");
+}
 $("ed-texto").addEventListener("click", (e) => {
-  const cita = e.target.closest(".cita");
-  if (!cita) return;
-  e.preventDefault();
-  if (e.target.closest(".quitar")) {
-    tomarFoto();
-    cita.remove();
-    editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 500);
-    tomarFoto();
-    aviso("Cita quitada · puedes deshacer con ↶");
+  const ci = e.target.closest(".ci");
+  if (ci) {
+    e.preventDefault();
+    if (e.target.closest(".quitar")) quitarCita(ci);
+    else ci.classList.toggle("abierta");
     return;
   }
-  if (e.target.closest(".cita-cab")) cita.classList.toggle("abierta");
+  const ca = e.target.closest(".ca");
+  if (ca) { e.preventDefault(); if (ca.classList.contains("abierta")) cerrarPanelAutor(ca); else abrirPanelAutor(ca); return; }
+  const pan = e.target.closest(".ca-abierta");
+  if (pan) {
+    e.preventDefault();
+    const dueño = $("ed-texto").querySelector(`.ca[data-k="${pan.dataset.k}"]`);
+    if (!dueño) { pan.remove(); return; }
+    if (e.target.closest(".quitar")) { quitarCita(dueño, pan); return; }
+    if (e.target.closest(".editar")) { abrirHojaCita(dueño); return; }
+    if (e.target.closest(".cl-libro")) {
+      let d = {}; try { d = JSON.parse(dueño.dataset.d || "{}"); } catch (x) {}
+      let desc = {};
+      try { desc = JSON.parse(localStorage.getItem("miDiario.libros.descargados")) || {}; } catch (x) {}
+      if (desc[d.id]) guardarEditor().finally(() => { location.href = "lector.html?id=" + encodeURIComponent(d.id) + (d.p ? "&ir=" + encodeURIComponent(d.p) : ""); });
+      else aviso("Ese libro no está descargado en este celular. Ábrelo una vez desde Libros.");
+      return;
+    }
+    cerrarPanelAutor(dueño);
+  }
 });
 
 // ---------- Deshacer y rehacer ----------
@@ -1330,6 +1437,7 @@ $("ed-texto").addEventListener("click", (e) => {
   const l = e.target.closest(".cl-libro");
   if (!l) return;
   const c = l.closest(".cita-libro");
+  if (!c) return;
   let desc = {};
   try { desc = JSON.parse(localStorage.getItem("miDiario.libros.descargados")) || {}; } catch (x) {}
   const ir = () => { location.href = "lector.html?id=" + encodeURIComponent(c.dataset.id) + (c.dataset.p ? "&ir=" + encodeURIComponent(c.dataset.p) : ""); };

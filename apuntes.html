@@ -203,16 +203,23 @@
   </section>
 
   <!-- Hoja: insertar cita bíblica -->
-  <section id="hoja-cita" class="hoja" hidden aria-label="Cita bíblica">
+  <section id="hoja-cita" class="hoja" hidden aria-label="Cita">
     <div class="hoja-asa"></div>
-    <p class="hoja-titulo">Cita bíblica</p>
-    <p id="hci-ayuda" class="pista"></p>
-    <div class="fila-cita">
-      <input id="hci-ref" class="campo-texto" type="text" placeholder="Mt 11:28" autocomplete="off" autocapitalize="sentences">
-      <input id="hci-ver" class="campo-texto version" type="text" placeholder="Versión" maxlength="12" autocapitalize="characters">
+    <div id="hci-modo" class="seg seg2"><button data-m="b" class="activo">Biblia</button><button data-m="a">Autor</button></div>
+    <div id="hci-bib">
+      <p id="hci-ayuda" class="pista"></p>
+      <div class="fila-cita">
+        <input id="hci-ref" class="campo-texto" type="text" placeholder="Mt 11:28" autocomplete="off" autocapitalize="sentences">
+        <input id="hci-ver" class="campo-texto version" type="text" placeholder="Versión" maxlength="12" autocapitalize="characters">
+      </div>
+      <p id="hci-estado" class="pista"></p>
+      <div id="hci-previa" class="cita-previa" hidden></div>
     </div>
-    <p id="hci-estado" class="pista"></p>
-    <div id="hci-previa" class="cita-previa" hidden></div>
+    <div id="hci-aut" hidden>
+      <p class="pista">En tu texto se verá solo el nombre. Al tocarlo, la cita se abre debajo del párrafo.</p>
+      <input id="hci-nombre" class="campo-texto" type="text" maxlength="80" placeholder="Nombre (ej.: C. S. Lewis)" autocapitalize="words">
+      <textarea id="hci-texto" class="campo-texto" rows="4" placeholder="Lo que dijo o escribió"></textarea>
+    </div>
     <div class="acciones">
       <button id="hci-cancelar">Cancelar</button>
       <span></span>

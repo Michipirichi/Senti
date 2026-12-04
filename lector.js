@@ -422,6 +422,7 @@ async function pintarApuntesDelLibro() {
     const c = await Libros.dbLeer("apunte:" + id).catch(() => null);
     (c && c.b || []).forEach(b => {
       if (b.t === "q" && b.id === idLibro) citas++;
+      (b.r || []).forEach(r => { if (r[1] === "a" && r[2] && r[2].id === idLibro) citas++; });
       if (arriba) (b.r || []).forEach(r => { if ((r[1] || "").includes("t")) marcas++; });
     });
     if (!arriba && !citas) continue;

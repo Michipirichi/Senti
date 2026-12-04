@@ -30,6 +30,8 @@
 - [x] Calendario: Mes con puntitos, Semana con barras, crear y editar eventos en Google Calendar, pruebas y entregas por ramo, nota después de la prueba; Horario con ramos (profesor, sala, color) y semestre
 - [x] Inicio con 6 cuadros (Libros y Calendario) y sexto color de la paleta: menta suave
 - [x] Apuntes, etapa 4: «Importar notas…» (.docx, .doc, .txt o link de un Google Doc) en cualquier carpeta; el texto de color pasa a fucsia
+- [x] Apuntes: citas dentro del texto, sin flechita. Bíblicas: se abren en la misma frase. De un autor (a mano o desde Libros): solo el nombre en la frase y la cita se abre debajo del párrafo (en Docs, un párrafo aparte con «— Nombre»)
+- [x] Apuntes en pestañas: arreglado que se borraran capítulos al pasar varios a la vez
 - [x] Apuntes, etapa 3: citas colapsables (escribir la referencia → RV 1909, o seleccionar tu texto pegado, p. ej. NTV, y colapsarlo); en Docs quedan con la referencia enlazada a BibleGateway
 - [x] Videos de Facebook (públicos) con ⏱ y salto, y de Drive con ⏱ escrito a mano (sin salto)
 - [x] Apuntes, etapa 2: video de YouTube dentro del apunte y botón ⏱ para marcar minutos que saltan en el video (en Docs, enlaces al segundo exacto)
