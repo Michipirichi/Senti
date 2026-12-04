@@ -77,7 +77,7 @@
 .fila-3 { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .fila-3 .campo, .fila-2 .campo { min-width: 0; padding-left: 8px; padding-right: 6px; font-size: .95rem; }
 .fila-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-.segmento { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; background: var(--r-s1); border-radius: 12px; padding: 4px; margin-bottom: 10px; }
+.segmento { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--r-s1); border-radius: 12px; padding: 4px; margin-bottom: 10px; }
 .segmento button { border: 0; border-radius: 9px; padding: 7px; background: transparent; font-weight: 700; color: var(--r-mu); }
 .segmento button.activo { background: var(--r-s2); color: var(--r-tx); }
 .campo-nota { font-size: 1.3rem; font-weight: 700; text-align: center; }

@@ -18,7 +18,7 @@
  *  - Lista tus libros (PDF y EPUB) de "Mi Diario/Libros" y se los pasa a la app.
  */
 
-const VERSION_API = 16;
+const VERSION_API = 17;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -99,6 +99,7 @@ function doPost(e) {
       'libros.leerPortada': (d) => leerPortada_(d),
       'libros.mover': (d) => moverLibro_(d),
       'subrayados.sincronizar': (d) => sincronizarSubrayados_(d),
+      'universidad.sincronizar': (d) => sincronizarUniversidad_(d),
       'apuntes.agregarCita': (d) => agregarCitaApunte_(d)
     };
     const accion = acciones[pedido.accion];
@@ -1036,7 +1037,7 @@ function leerBloques_(cuerpo, cualquierColor) {
  *    Los ramos y el horario fijo viven en las pestañas "Ramos" y "Horario";
  *    las fechas del semestre, en "Ajustes".
  * ===================================================================== */
-const COLUMNAS_RAMOS = ['Id', 'Nombre', 'Profesor', 'Sala', 'Color', 'Actualizado', 'Borrado'];
+const COLUMNAS_RAMOS = ['Id', 'Nombre', 'Profesor', 'Sala', 'Color', 'Actualizado', 'Borrado', 'Código malla'];
 const COLUMNAS_HORARIO = ['Id', 'Ramo', 'Día', 'Inicio', 'Fin', 'Sala', 'Actualizado', 'Borrado'];
 const ETIQUETAS_ = ['tipo', 'ramo', 'nota'];
 
@@ -1156,9 +1157,9 @@ function sincronizarHorario_(d) {
   const libro = abrirLibro_();
   const hora = v => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : (v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'HH:mm') : ''); };
   const ramos = mezclarTabla_(libro.getSheetByName('Ramos'), COLUMNAS_RAMOS, d.ramos,
-    f => esVerdad_(f[6]) ? { borrado: true, t: Number(f[5]) || 0 } : { n: String(f[1]), prof: String(f[2] || ''), sala: String(f[3] || ''), c: Number(f[4]) || 0, t: Number(f[5]) || 0 },
-    (id, r) => [id, r.n || '', r.prof || '', r.sala || '', r.c || 0, r.t || 0, !!r.borrado],
-    x => ({ n: String(x.n || 'Ramo').slice(0, 80), prof: String(x.prof || '').slice(0, 80), sala: String(x.sala || '').slice(0, 40), c: Number(x.c) || 0, t: Number(x.t) || Date.now() }));
+    f => esVerdad_(f[6]) ? { borrado: true, t: Number(f[5]) || 0 } : { n: String(f[1]), prof: String(f[2] || ''), sala: String(f[3] || ''), c: Number(f[4]) || 0, t: Number(f[5]) || 0, cod: String(f[7] || '') },
+    (id, r) => [id, r.n || '', r.prof || '', r.sala || '', r.c || 0, r.t || 0, !!r.borrado, r.cod || ''],
+    x => ({ n: String(x.n || 'Ramo').slice(0, 80), prof: String(x.prof || '').slice(0, 80), sala: String(x.sala || '').slice(0, 40), c: Number(x.c) || 0, t: Number(x.t) || Date.now(), cod: String(x.cod || '').slice(0, 20) }));
   const bloques = mezclarTabla_(libro.getSheetByName('Horario'), COLUMNAS_HORARIO, d.bloques,
     f => esVerdad_(f[7]) ? { borrado: true, t: Number(f[6]) || 0 } : { ramo: String(f[1]), dia: Number(f[2]) || 0, ini: hora(f[3]), fin: hora(f[4]), sala: String(f[5] || ''), t: Number(f[6]) || 0 },
     (id, b) => [id, b.ramo || '', b.borrado ? '' : b.dia, b.ini || '', b.fin || '', b.sala || '', b.t || 0, !!b.borrado],
@@ -1297,6 +1298,31 @@ function moverLibro_(d) {
   return { estante: nombre };
 }
 
+/* ---------- Universidad ----------
+ * Un registro por ramo (código de la malla, o R-<id> para un ramo del horario que no está en la malla):
+ * estado, periodo, evaluaciones con su porcentaje y nota, regla del examen. Se guarda como JSON. */
+const COLUMNAS_UNIVERSIDAD = ['Ramo', 'Datos', 'Actualizado', 'Borrado'];
+function sincronizarUniversidad_(d) {
+  const libro = abrirLibro_();
+  const hoja = asegurarHoja_(libro, 'Universidad', COLUMNAS_UNIVERSIDAD, [110, 600, 130, 70]);
+  const registros = mezclarTabla_(hoja, COLUMNAS_UNIVERSIDAD, d.registros,
+    f => {
+      if (esVerdad_(f[3])) return { borrado: true, t: Number(f[2]) || 0 };
+      let x = {};
+      try { x = JSON.parse(f[1] || '{}'); } catch (e) {}
+      x.t = Number(f[2]) || 0;
+      return x;
+    },
+    (id, x) => { const datos = Object.assign({}, x); delete datos.t; delete datos.borrado; return [id, x.borrado ? '' : JSON.stringify(datos), x.t || 0, !!x.borrado]; },
+    x => {
+      const limpio = JSON.parse(JSON.stringify(x));
+      if (JSON.stringify(limpio).length > 40000) throw new Error('Un ramo tiene demasiadas evaluaciones.');
+      limpio.t = Number(x.t) || Date.now();
+      return limpio;
+    });
+  return { registros: registros };
+}
+
 /* ---------- Subrayados de los libros ----------
  * Cada subrayado: libro (id del archivo), color 0-4 (los de la Biblia), texto, comentario,
  * ubicación (JSON: página o capítulo y la posición del texto) y el lugar para mostrar ("Pág. 12"). */
@@ -1369,6 +1395,7 @@ function prepararHojas_(libro) {
   asegurarHoja_(libro, 'Ramos', COLUMNAS_RAMOS, [140, 200, 180, 100, 60, 130, 70]);
   asegurarHoja_(libro, 'Horario', COLUMNAS_HORARIO, [140, 140, 50, 70, 70, 100, 130, 70]);
   asegurarHoja_(libro, 'Libros', COLUMNAS_LIBROS, [200, 260, 90, 200, 70, 200, 130]);
+  asegurarHoja_(libro, 'Universidad', COLUMNAS_UNIVERSIDAD, [110, 600, 130, 70]);
   asegurarHoja_(libro, 'Subrayados', COLUMNAS_SUBRAYADOS, [150, 200, 200, 60, 360, 260, 160, 110, 130, 70]);
   asegurarHoja_(libro, 'Frases', COLUMNAS_FRASES, [200, 120, 180, 50, 200, 420, 120, 70, 300, 140, 90, 140, 200, 200]);
   // borra la pestaña vacía que Google crea por defecto

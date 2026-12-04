@@ -140,7 +140,7 @@ function pintarDia() {
       const e = it.e;
       btn.innerHTML = '<span class="barra" style="background:' + colorEvento(e) + '"></span><span>' +
         "<b>" + (e.cumple ? "🎂 " : "") + etiquetaTipo(e) + esc(e.ti || "Sin título") + "</b><small>" + esc(textoHora(e)) +
-        (e.lugar ? " · " + esc(e.lugar) : "") + (e.tipo === "prueba" && e.nota ? " · Nota " + esc(notaTexto(e.nota)) : "") + "</small></span>";
+        (e.lugar ? " · " + esc(e.lugar) : "") + (e.tipo && notaDe(e) ? " · Nota " + esc(notaTexto(notaDe(e))) : "") + "</small></span>";
       btn.addEventListener("click", () => abrirEvento(e));
     } else {
       const b = it.b, r = horario.ramos[b.ramo];
@@ -156,7 +156,7 @@ function etiquetaTipo(e) {
   if (!e.tipo) return "";
   const r = e.ramo && horario.ramos[e.ramo];
   const color = r && !r.borrado ? PALETA[r.c || 0] : PALETA[1];
-  return '<span class="etiqueta" style="background:' + color + '">' + (e.tipo === "prueba" ? "Prueba" : "Entrega") + "</span>";
+  return '<span class="etiqueta" style="background:' + color + '">Evaluación</span>';
 }
 function textoHora(e) {
   if (e.todo) {
@@ -281,7 +281,7 @@ function pintarSemana() {
     items.forEach(it => {
       if (it.e) {
         const e = it.e;
-        ponerBarra(cols[i], it, h0, (e.tipo ? (e.tipo === "prueba" ? "📝 " : "📌 ") : "") + esc(e.ti || "Sin título") +
+        ponerBarra(cols[i], it, h0, (e.tipo ? "📝 " : "") + esc(e.ti || "Sin título") +
           (it.b - it.a >= 45 ? "<small>" + hhmm(new Date(e.ini)) + "</small>" : ""), colorEvento(e), "", () => abrirEvento(e));
       } else {
         const r = horario.ramos[it.bl.ramo];
@@ -435,15 +435,17 @@ function cargarPruebasPasadas() {
 // ==========================================================
 //  PRUEBAS SIN NOTA
 // ==========================================================
+// nota de una evaluación: la del evento, o la que se puso en Universidad
+const notaDe = (e) => (window.Uni ? Uni.notaDeEvento(e.cal + "|" + e.id) : null) || e.nota;
 function pruebasSinNota() {
   const ahora = Date.now(), lim = Date.now() - 240 * DIA_MS;
-  return eventos.filter(e => visible(e) && e.tipo === "prueba" && !e.nota && e.fin <= ahora && e.fin > lim).sort((a, b) => a.ini - b.ini);
+  return eventos.filter(e => visible(e) && e.tipo && !notaDe(e) && e.fin <= ahora && e.fin > lim).sort((a, b) => a.ini - b.ini);
 }
 function pintarAvisoNotas() {
   const p = pruebasSinNota(), b = $("aviso-notas");
   b.hidden = !p.length;
   if (!p.length) return;
-  b.innerHTML = "📝 " + (p.length === 1 ? "La prueba «" + esc(p[0].ti) + "» ya pasó: ¿agregas la nota?" : "Tienes " + p.length + " pruebas sin nota. Toca para agregarlas.");
+  b.innerHTML = "📝 " + (p.length === 1 ? "La evaluación «" + esc(p[0].ti) + "» ya pasó: ¿agregas la nota?" : "Tienes " + p.length + " evaluaciones sin nota. Toca para agregarlas.");
 }
 $("aviso-notas").addEventListener("click", () => { const p = pruebasSinNota(); if (p.length) abrirEvento(p[0], true); });
 
@@ -491,7 +493,7 @@ function marcarTipo(t) {
 function actualizarFilaNota() {
   // la nota aparece en pruebas que ya terminaron
   const fin = fechasDelEditor();
-  $("he-fila-nota").hidden = !(tipoSel === "prueba" && fin && fin.fin <= Date.now());
+  $("he-fila-nota").hidden = !(tipoSel && fin && fin.fin <= Date.now());
 }
 function actualizarTodoDia() {
   const todo = $("he-todo").checked;
@@ -585,11 +587,11 @@ function abrirEvento(e, enfocarNota, sinReiniciar) {
     const b0 = new Date(b); b0.setHours(0, 0, 0, 0); const a0 = new Date(a); a0.setHours(0, 0, 0, 0);
     e.diasExtra = e.todo ? 0 : Math.round((b0 - a0) / DIA_MS);
     $("he-lugar").value = e.lugar || "";
-    $("he-nota").value = e.nota ? notaTexto(e.nota) : "";
+    $("he-nota").value = notaDe(e) ? notaTexto(notaDe(e)) : "";
     $("he-cal").value = e.cal;
     llenarRamos($("he-ramo"), e.ramo || "", true, true);
     if (e.ramo && !horario.ramos[e.ramo]) $("he-ramo").value = "";
-    marcarTipo(e.tipo || "");
+    marcarTipo(e.tipo ? "evaluacion" : "");
   }
   actualizarTodoDia();
   ["he-ti", "he-todo", "he-fecha", "he-ini", "he-fin", "he-fecha-fin", "he-cal", "he-lugar", "he-nota", "he-ramo"].forEach(id => $(id).disabled = soloLectura);
@@ -623,7 +625,7 @@ $("he-guardar").addEventListener("click", async () => {
   const datos = {
     cal: $("he-cal").value, ti: $("he-ti").value.trim() || "Sin título", ini: f.ini, fin: f.fin, todo: $("he-todo").checked,
     lugar: $("he-lugar").value.trim(), desc: e ? e.desc || "" : "",
-    tipo: tipoSel, ramo: tipoSel ? $("he-ramo").value : "", nota: tipoSel === "prueba" ? (nota.v || (e && $("he-fila-nota").hidden ? e.nota || "" : "")) : ""
+    tipo: tipoSel, ramo: tipoSel ? $("he-ramo").value : "", nota: tipoSel ? (nota.v || (e && $("he-fila-nota").hidden ? notaDe(e) || "" : "")) : ""
   };
   if (e) { datos.id = e.id; datos.calAnterior = e.cal; }
   const btn = $("he-guardar");
@@ -632,6 +634,11 @@ $("he-guardar").addEventListener("click", async () => {
     const r = await Nube.llamar("calendario.guardar", datos);
     if (e) eventos = eventos.filter(x => claveEv(x) !== claveEv(e));
     eventos.push(r.evento);
+    // la evaluación queda en las notas de su ramo (Universidad)
+    try {
+      if (e && (e.cal !== r.evento.cal || e.id !== r.evento.id || !r.evento.tipo)) Uni.desvincularEvento(e.cal + "|" + e.id);
+      if (r.evento.tipo && r.evento.ramo) Uni.vincularEvento(r.evento);
+    } catch (x) {}
     guardarEventos();
     cerrarHoja();
     aviso(e ? (nota.v && nota.v !== (e.nota || "") ? "Nota guardada" : "Evento actualizado") : "Evento creado");
@@ -649,6 +656,7 @@ $("he-borrar").addEventListener("click", async () => {
   btn.disabled = true;
   try {
     await Nube.llamar("calendario.borrar", { cal: e.cal, id: e.id });
+    try { Uni.desvincularEvento(e.cal + "|" + e.id); } catch (x) {}
     eventos = eventos.filter(x => claveEv(x) !== claveEv(e));
     guardarEventos();
     cerrarHoja();
@@ -715,6 +723,9 @@ function abrirRamo(id, despues) {
   $("hr-n").value = r ? r.n : "";
   $("hr-prof").value = r ? r.prof || "" : "";
   $("hr-sala").value = r ? r.sala || "" : "";
+  const sc = $("hr-cod");
+  sc.innerHTML = '<option value="">Sin vincular</option>' + Uni.MALLA.map(m => '<option value="' + m.c + '">' + m.c + " · " + esc(m.n) + "</option>").join("");
+  sc.value = r && r.cod ? r.cod : "";
   // el color nuevo es el primero que no se esté usando
   const usados = ramosVivos().map(([, x]) => x.c || 0);
   colorRamo = r ? r.c || 0 : ([0, 1, 2, 3, 4, 5].find(c => !usados.includes(c)) ?? usados.length % 6);
@@ -734,13 +745,19 @@ function terminarRamo(idResultado) {
   cerrarHoja();
   if (f) f(idResultado);
 }
+$("hr-cod").addEventListener("change", () => {
+  const m = Uni.porCodigo[$("hr-cod").value];
+  if (m && !$("hr-n").value.trim()) $("hr-n").value = m.n;
+});
 $("hr-cancelar").addEventListener("click", () => terminarRamo(null));
 $("hr-guardar").addEventListener("click", () => {
   const n = $("hr-n").value.trim();
   if (!n) { aviso("Escribe el nombre del ramo"); $("hr-n").focus(); return; }
   const id = ramoEditado || nuevoId();
   const prev = horario.ramos[id];
-  horario.ramos[id] = { n, prof: $("hr-prof").value.trim(), sala: $("hr-sala").value.trim(), c: colorRamo, t: ahoraT(prev && prev.t) };
+  horario.ramos[id] = { n, prof: $("hr-prof").value.trim(), sala: $("hr-sala").value.trim(), c: colorRamo, cod: $("hr-cod").value, t: ahoraT(prev && prev.t) };
+  // el ramo vinculado queda «cursando» en Universidad
+  if ($("hr-cod").value) { const rec = Uni.registro($("hr-cod").value); if (!rec.estado) Uni.guardar($("hr-cod").value, { estado: "cursando", per: Uni.periodoActual() }); }
   cambiosHorario(ramoEditado ? "Ramo actualizado" : "Ramo agregado", true);
   terminarRamo(id);
 });

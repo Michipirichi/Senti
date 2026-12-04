@@ -74,7 +74,7 @@
     <p id="he-repite" class="pista" hidden>Este evento se repite: para cambiarlo o borrarlo, usa Google Calendar.</p>
     <input id="he-ti" class="campo" type="text" maxlength="200" placeholder="Título">
     <div id="he-tipo" class="segmento">
-      <button data-t="">Evento</button><button data-t="prueba">Prueba</button><button data-t="entrega">Entrega</button>
+      <button data-t="">Evento</button><button data-t="evaluacion">Evaluación</button>
     </div>
     <label id="he-fila-ramo" class="etq" hidden>Ramo
       <select id="he-ramo" class="campo"></select>
@@ -125,6 +125,9 @@
     <div class="hoja-asa"></div>
     <p id="hr-titulo" class="hoja-titulo">Nuevo ramo</p>
     <input id="hr-n" class="campo" type="text" maxlength="80" placeholder="Nombre del ramo">
+    <label class="etq">Ramo de la malla (para sus notas en Universidad)
+      <select id="hr-cod" class="campo"></select>
+    </label>
     <input id="hr-prof" class="campo" type="text" maxlength="80" placeholder="Profesor/a">
     <input id="hr-sala" class="campo" type="text" maxlength="40" placeholder="Sala">
     <div id="hr-colores" class="colores-6"></div>
@@ -158,6 +161,7 @@
 
   <script src="config.js"></script>
   <script src="nube.js"></script>
+  <script src="uni-comun.js"></script>
   <script src="calendario.js"></script>
 </body>
 </html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Diario">
+  <title>Universidad · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <link rel="stylesheet" href="universidad.css">
+  <script src="tema.js"></script>
+</head>
+<body>
+  <header class="rbar">
+    <a id="btn-volver" href="index.html" class="ib" aria-label="Volver al inicio">
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>
+    </a>
+    <div id="titulo" class="u-titulo">Universidad</div>
+    <span id="estado-sync" class="estado-sync"></span>
+  </header>
+
+  <main class="u-main">
+    <!-- INICIO -->
+    <section id="v-inicio" class="vista">
+      <p id="ini-semestre" class="u-sub"></p>
+      <div id="semana" class="semana"></div>
+      <div class="tarjetas">
+        <button id="t-examenes" class="tarjeta oscura"><span class="t-l">Próximas evaluaciones</span><span id="t-ex-n" class="t-n">0</span><span id="t-ex-s" class="t-s"></span></button>
+        <button id="t-clases" class="tarjeta"><span class="t-l" id="t-cl-l">Clases de hoy</span><span id="t-cl-n" class="t-n">0</span><span class="t-s">Ver horario ›</span></button>
+        <button id="t-promedio" class="tarjeta"><span class="t-l">Promedio global</span><span id="t-pr-n" class="t-n">—</span><span id="t-pr-s" class="t-s"></span></button>
+        <button id="t-malla" class="tarjeta"><span class="t-l">Malla</span><span id="t-ma-n" class="t-n">0%</span><span class="barra-av"><i id="t-ma-b"></i></span></button>
+      </div>
+      <div class="cab-lista"><h2 id="dia-tit">Hoy</h2><a href="calendario.html" class="chip-link">Ver calendario ›</a></div>
+      <div id="lista-dia"></div>
+      <h2 class="h-sec" id="prox-tit">Próximas evaluaciones</h2>
+      <div id="lista-prox"></div>
+    </section>
+
+    <!-- MALLA -->
+    <section id="v-malla" class="vista" hidden>
+      <p id="ma-resumen" class="u-sub"></p>
+      <div class="barra-av grande"><i id="ma-barra"></i></div>
+      <div id="anos" class="anos"></div>
+      <div class="leyenda">
+        <span><i class="ap"></i>Aprobado</span><span><i class="cu"></i>Cursando</span><span><i class="di"></i>Disponible</span><span><i class="bl"></i>Bloqueado</span>
+      </div>
+      <div id="malla-ano" class="malla-ano"></div>
+    </section>
+
+    <!-- NOTAS -->
+    <section id="v-notas" class="vista" hidden>
+      <div class="prom-global">
+        <span class="t-l">Promedio global</span>
+        <span id="pg-n" class="pg-n">—</span>
+        <span id="pg-s" class="t-s"></span>
+        <div id="pg-periodos" class="pg-periodos"></div>
+      </div>
+      <h2 class="h-sec">Este semestre</h2>
+      <div id="lista-actual"></div>
+      <h2 class="h-sec">Historial</h2>
+      <div id="lista-historial"></div>
+    </section>
+
+    <!-- DETALLE DE UN RAMO -->
+    <section id="v-ramo" class="vista" hidden>
+      <button id="ramo-volver" class="volver-txt">‹ Notas</button>
+      <h1 id="ramo-nombre" class="ramo-nombre"></h1>
+      <p id="ramo-info" class="u-sub"></p>
+      <div id="ramo-evals"></div>
+      <button id="ramo-agregar" class="btn-linea">+ Agregar evaluación</button>
+      <p id="ramo-aviso-pct" class="aviso-pct" hidden></p>
+      <div id="ramo-indicador" class="indicador"></div>
+      <div id="ramo-resumen" class="resumen-2"></div>
+      <div id="ramo-examen" class="bloque-examen">
+        <p class="h-mini">Si no te eximes</p>
+        <div class="fila-campos">
+          <label>El examen vale<span class="campo-pct"><input id="ex-pct" type="number" inputmode="decimal" min="0" max="100" step="5">%</span></label>
+          <label id="lbl-ex-nota">Nota del examen<input id="ex-nota" type="text" inputmode="decimal" placeholder="—"></label>
+        </div>
+      </div>
+      <div id="ramo-manual" class="bloque-examen" hidden>
+        <p class="h-mini">Nota final</p>
+        <p class="u-sub">Para ramos pasados puedes poner solo la nota final, sin las evaluaciones.</p>
+        <input id="nota-manual" class="campo-nota" type="text" inputmode="decimal" placeholder="Ej.: 5,8">
+      </div>
+    </section>
+
+    <!-- HORARIO -->
+    <section id="v-horario" class="vista" hidden>
+      <div id="lista-horario"></div>
+      <a href="calendario.html#hor" class="btn-linea enlace">Editar el horario en el Calendario ›</a>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-v="inicio" class="activo"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>Inicio</button>
+    <button data-v="malla"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Malla</button>
+    <button data-v="notas"><svg viewBox="0 0 24 24"><path d="M5 19V9M10 19V5M15 19v-7M20 19v-4"/></svg>Notas</button>
+    <button data-v="horario"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Horario</button>
+  </nav>
+
+  <!-- Hoja: un ramo de la malla -->
+  <div id="velo" class="velo" hidden></div>
+  <section id="hoja-ramo" class="hoja hoja-alta" hidden aria-label="Ramo">
+    <div class="hoja-asa"></div>
+    <p id="hr-tit" class="hr-tit"></p>
+    <p id="hr-info" class="u-sub"></p>
+    <p class="hoja-titulo">Estado</p>
+    <div id="hr-estado" class="seg seg4">
+      <button data-e="">Pendiente</button><button data-e="cursando">Cursando</button><button data-e="aprobado">Aprobado</button><button data-e="reprobado">Reprobado</button>
+    </div>
+    <div id="hr-fila-per" class="fila-campos">
+      <label>Semestre en que lo cursaste<input id="hr-per" type="text" placeholder="2026-2" maxlength="12"></label>
+      <label id="hr-lbl-nota">Nota final<input id="hr-nota" type="text" inputmode="decimal" placeholder="—"></label>
+    </div>
+    <p class="hoja-titulo">Requisitos <button id="hr-editar-req" class="mini-btn">Editar</button></p>
+    <div id="hr-req" class="lista-req"></div>
+    <p class="hoja-titulo">Abre</p>
+    <div id="hr-abre" class="lista-req"></div>
+    <div class="acciones">
+      <span></span>
+      <button id="hr-notas">Ver notas</button>
+      <button id="hr-listo" class="principal">Listo</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="uni-comun.js"></script>
+  <script src="universidad.js"></script>
+</body>
+</html>
