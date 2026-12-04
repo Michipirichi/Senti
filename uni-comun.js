@@ -207,16 +207,19 @@ const Uni = (() => {
     const ini = h.semestre && h.semestre.inicio;
     return ini ? periodoDe(ini + "T12:00:00") : periodoDe();
   }
-  // promedio simple de las notas finales (aprobados y reprobados)
+  // créditos de un ramo (los que no están en la malla cuentan como 5)
+  const creditos = (k) => (porCodigo[k] ? porCodigo[k].cr : Number(registro(k).cr) || 5);
+  // promedio de las notas finales (aprobados y reprobados)
   function promedios() {
     const finales = [];
     Object.keys(reg).forEach(k => {
       const r = registro(k);
       if (!Object.keys(r).length) return;
       const f = notaFinal(k);
-      if (f != null) finales.push({ k, f, per: r.per || "" });
+      if (f != null) finales.push({ k, f, per: r.per || "", cr: creditos(k) });
     });
-    const prom = (l) => (l.length ? l.reduce((a, x) => a + x.f, 0) / l.length : null);
+    // ponderado por créditos, como en la app de la universidad
+    const prom = (l) => { const c = l.reduce((a, x) => a + x.cr, 0); return c ? l.reduce((a, x) => a + x.f * x.cr, 0) / c : null; };
     const porPer = {};
     finales.forEach(x => (porPer[x.per] = porPer[x.per] || []).push(x));
     return { global: prom(finales), n: finales.length, porPeriodo: Object.fromEntries(Object.entries(porPer).map(([p, l]) => [p, { prom: prom(l), n: l.length }])) };
@@ -284,7 +287,7 @@ const Uni = (() => {
   }
 
   return {
-    MALLA, porCodigo, leerNota, registro, guardar, sincronizar, programarSync, get todos() { return reg; },
+    MALLA, porCodigo, leerNota, creditos, registro, guardar, sincronizar, programarSync, get todos() { return reg; },
     calcular, notaFinal, requisitos, aprobado, estadoMalla, abre, periodoActual, promedios, avanceMalla,
     ramosDelHorario, claveRamo, nombre, vincularEvento, desvincularEvento, notaDeEvento, fmt, numero, r1
   };

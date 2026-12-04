@@ -4,7 +4,6 @@
 - [x] Finanzas: cuentas (banco, alcancía, beca), diezmo y ahorro por apartar, fijos, topes, metas y categorías
 
 ## Por confirmar con uso real
-- [ ] Universidad: ver si la U calcula el promedio para becas ponderado por créditos y si cuenta los reprobados (los créditos ya están cargados)
 - [ ] Probar Libros con mis libros reales (EPUB con estilos raros, PDF grandes)
 - [ ] Probar el calendario con mi cuenta real (calendarios compartidos, eventos que se repiten)
 - [ ] Probar un video público real de Facebook (el reproductor se probó con un simulador)
@@ -19,7 +18,7 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
-- [x] Universidad (beta): inicio con semana, próximas evaluaciones, clases del día, promedio y avance; malla BME UV con requisitos (planilla + app de la U, fusionados y editables) y desbloqueo; notas por ramo con % editables, indicador para eximirse (4,0 con redondeo) y examen (70/30 editable); promedio simple global y por semestre; horario. Calendario: tipo «Evaluación» y ramo vinculado a la malla
+- [x] Universidad (beta): inicio con semana, próximas evaluaciones, clases del día, promedio y avance; malla BME UV con requisitos (planilla + app de la U, fusionados y editables) y desbloqueo; notas por ramo con % editables, indicador para eximirse (4,0 con redondeo) y examen (70/30 editable); promedio ponderado por créditos, global y por semestre; horario. Calendario: tipo «Evaluación» y ramo vinculado a la malla
 - [x] Libros, etapa 3: libro arriba del apunte (pantalla dividida que se ajusta arrastrando; un apunte tiene video o libro), marcas 🔖 «p. 45» / «Cap. 3 · 40%» que saltan al lugar (también como enlace en Docs), y «Apuntes de este libro» desde el lector
 - [x] Libros, etapa 2: subrayados con los 5 colores de la Biblia (EPUB y PDF con texto), comentarios, una lista con todos los subrayados (filtros por libro, color, con comentario y buscador), saltar al lugar exacto, y «Enviar a un apunte» como cita del libro (también en Docs)
 - [x] Libros, etapa 1: biblioteca (Mi Diario/Libros, subcarpetas = estantes), Leyendo / Por leer / Leídos automáticos, portadas (subir imagen, primera página del PDF, la del EPUB o una generada), descargar o quitar del celular, lector de PDF (zoom, ir a página, índice) y EPUB (tamaño de letra, índice), recuerda dónde ibas entre aparatos

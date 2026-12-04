@@ -124,7 +124,7 @@ function pintarInicio() {
   $("t-cl-l").textContent = mismoDia(diaSel, hoy0()) ? "Clases de hoy" : "Clases del " + DIAS[diaSel.getDay()].toLowerCase();
   $("t-cl-n").textContent = clases.length;
   const p = Uni.promedios();
-  $("t-pr-n").textContent = fmt(p.global);
+  $("t-pr-n").textContent = (p.global == null ? "—" : fmt2(p.global));
   $("t-pr-s").textContent = p.n ? p.n + (p.n === 1 ? " ramo con nota" : " ramos con nota") : "Pon tus notas en Malla";
   const av = Uni.avanceMalla();
   $("t-ma-n").textContent = Math.round(av.cr / av.totalCr * 100) + "%";
@@ -292,8 +292,8 @@ function filaRamo(k, color, extra) {
 }
 function pintarNotas() {
   const p = Uni.promedios();
-  $("pg-n").textContent = fmt(p.global);
-  $("pg-s").textContent = p.n ? "Promedio simple de " + p.n + (p.n === 1 ? " ramo" : " ramos") : "Pon tus notas finales en la Malla o aquí";
+  $("pg-n").textContent = (p.global == null ? "—" : fmt2(p.global));
+  $("pg-s").textContent = p.n ? "Ponderado por créditos · " + p.n + (p.n === 1 ? " ramo" : " ramos") : "Pon tus notas finales en la Malla o aquí";
   $("pg-periodos").innerHTML = Object.entries(p.porPeriodo).filter(([per]) => per).sort((a, b) => b[0].localeCompare(a[0]))
     .map(([per, x]) => `<span>${esc(per)} · ${fmt(x.prom)}</span>`).join("");
   // este semestre: ramos del horario y los marcados «cursando»
@@ -316,8 +316,8 @@ function pintarNotas() {
   const orden = (k) => { const i = Uni.MALLA.findIndex(r => r.c === k); return i < 0 ? 999 : i; };
   $("lista-historial").innerHTML = Object.keys(grupos).map(Number).sort((a, b) => a - b).map(s => {
     const ks = grupos[s].sort((a, b) => orden(a) - orden(b) || Uni.nombre(a).localeCompare(Uni.nombre(b), "es"));
-    const notas = ks.map(k => Uni.notaFinal(k)).filter(n => n != null);
-    const prom = notas.length ? notas.reduce((a, n) => a + n, 0) / notas.length : null;
+    const con = ks.filter(k => Uni.notaFinal(k) != null), cr = con.reduce((a, k) => a + Uni.creditos(k), 0);
+    const prom = cr ? con.reduce((a, k) => a + Uni.notaFinal(k) * Uni.creditos(k), 0) / cr : null;
     return `<div class="sem-card"><p class="semc-tit"><b>${nombreGrupo(s)}</b><span>${prom != null ? "Promedio " + fmt2(prom) : ""}</span></p>` +
       ks.map(k => {
         const f = Uni.notaFinal(k), r = Uni.registro(k);
