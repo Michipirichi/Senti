@@ -21,6 +21,9 @@
       <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
     </a>
     <div id="titulo" class="lector-titulo"></div>
+    <a id="btn-sb" class="ib" aria-label="Mis subrayados">
+      <svg viewBox="0 0 24 24"><path d="M15 4l5 5-8.5 8.5H6.5v-5z"/><path d="M4 20h9"/></svg>
+    </a>
     <button id="btn-indice" class="ib" aria-label="Índice del libro" hidden>
       <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M12 18h8"/><path d="M4 6h1M4 12h1M7 18h1"/></svg>
     </button>
@@ -71,6 +74,37 @@
     <div class="acciones"><span></span><span></span><button id="aj-listo" class="principal">Listo</button></div>
   </section>
 
+  <!-- Barra al seleccionar texto -->
+  <div id="barra-sb" class="barra-sb" hidden>
+    <button data-c="0" aria-label="Color 1"></button><button data-c="1" aria-label="Color 2"></button><button data-c="2" aria-label="Color 3"></button>
+    <button data-c="3" aria-label="Color 4"></button><button data-c="4" aria-label="Color 5"></button>
+    <button id="sb-comentar" class="sb-txt">Comentar</button>
+  </div>
+
+  <!-- Hoja de un subrayado -->
+  <section id="hoja-sb" class="hoja hoja-alta" hidden aria-label="Subrayado">
+    <div class="hoja-asa"></div>
+    <p id="sb-texto" class="sb-cita"></p>
+    <p id="sb-lugar" class="sb-lugar"></p>
+    <div id="sb-colores" class="sb-colores"></div>
+    <p class="hoja-titulo">Comentario</p>
+    <textarea id="sb-com" class="sb-com" rows="3" maxlength="5000" placeholder="Escribe lo que pensaste al leerlo"></textarea>
+    <div class="sb-botones">
+      <button id="sb-apunte">Enviar a un apunte</button>
+      <button id="sb-borrar" class="peligro">Borrar</button>
+    </div>
+    <div class="acciones"><span></span><span></span><button id="sb-listo" class="principal">Listo</button></div>
+  </section>
+
+  <!-- Hoja: elegir apunte -->
+  <section id="hoja-apunte" class="hoja hoja-alta" hidden aria-label="Elegir apunte">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo">¿A qué apunte lo envío?</p>
+    <input id="ap-buscar" class="sb-buscar" type="search" placeholder="Buscar un apunte" autocomplete="off">
+    <div id="ap-lista" class="ap-lista"></div>
+    <p class="sb-lugar">Se agrega al final del apunte, como cita del libro.</p>
+  </section>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
@@ -78,5 +112,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="libros-comun.js"></script>
   <script src="lector.js"></script>
+  <script src="lector-sb.js"></script>
 </body>
 </html>

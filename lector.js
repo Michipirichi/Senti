@@ -33,6 +33,8 @@ let forzarRegistro = () => {};
 
 // ---------- Barra y pie: se esconden al tocar el texto ----------
 function alternarInmersivo(e) {
+  const m = e.target.closest("mark.sb");
+  if (m && window.SB) { window.SB.abrir(m.dataset.id); return; }
   if (e.target.closest("a, button, input, .nav-cap")) return;
   if (getSelection && String(getSelection()).length) return;
   document.body.classList.toggle("inmersivo");
@@ -40,7 +42,7 @@ function alternarInmersivo(e) {
 
 // ---------- Hojas ----------
 function abrirHoja(id) { $("velo").hidden = false; $(id).hidden = false; }
-function cerrarHojas() { $("velo").hidden = true; $("hoja-indice").hidden = true; $("hoja-ajustes").hidden = true; }
+function cerrarHojas() { $("velo").hidden = true; ["hoja-indice", "hoja-ajustes", "hoja-sb", "hoja-apunte"].forEach(h => { if ($(h)) $(h).hidden = true; }); }
 $("velo").addEventListener("click", cerrarHojas);
 $("aj-listo").addEventListener("click", cerrarHojas);
 $("btn-ajustes").addEventListener("click", () => {
@@ -51,7 +53,7 @@ $("btn-ajustes").addEventListener("click", () => {
 // ==========================================================
 //  PDF
 // ==========================================================
-let pdf = null, pdfActual = 1, zoom = leerLS("miDiario.lector.zoom", 1), proporcion = 1.414;
+let pdfLib = null, pdf = null, pdfActual = 1, zoom = leerLS("miDiario.lector.zoom", 1), proporcion = 1.414;
 const renderizadas = new Map();   // número de página → canvas
 let obs = null;
 
@@ -60,6 +62,7 @@ function anchoPagina() { return Math.round(anchoBase() * zoom); }
 
 async function abrirPDF(buffer) {
   const lib = await Libros.pdfjs();
+  pdfLib = lib;
   pdf = await lib.getDocument({ data: new Uint8Array(buffer) }).promise;
   total = pdf.numPages;
   const p1 = await pdf.getPage(1);
@@ -132,6 +135,18 @@ async function dibujar(n) {
     d.innerHTML = "";
     d.appendChild(c);
     renderizadas.set(n, c);
+    // capa de texto invisible encima (para seleccionar y subrayar)
+    try {
+      const vpCss = pag.getViewport({ scale: w / v1.width });
+      d.style.setProperty("--total-scale-factor", String(w / v1.width));
+      d.style.setProperty("--scale-round-x", "1px");
+      d.style.setProperty("--scale-round-y", "1px");
+      const capa = document.createElement("div");
+      capa.className = "textLayer";
+      d.appendChild(capa);
+      await new pdfLib.TextLayer({ textContentSource: pag.streamTextContent(), container: capa, viewport: vpCss }).render();
+      if (window.alPintarPagina) window.alPintarPagina(n, capa);
+    } catch (e) {}
     liberarLejanas();
   } catch (e) {
   } finally { dibujando.delete(n); }
@@ -282,6 +297,7 @@ async function mostrarCapitulo(i, f) {
     });
   });
   marcarIndice(cap);
+  if (window.alPintarCapitulo) window.alPintarCapitulo();
   // espera a que se acomoden las imágenes para ubicar la posición
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   irAFraccion(f || 0);
@@ -391,6 +407,7 @@ $("btn-indice").addEventListener("click", () => {
     }
     $("cargando").hidden = true;
     $("pie").hidden = false;
+    if (window.SB) window.SB.alAbrir();
   } catch (err) {
     $("cargando").textContent = err.message || "No pude abrir este libro.";
   }

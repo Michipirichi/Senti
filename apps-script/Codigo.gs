@@ -18,7 +18,7 @@
  *  - Lista tus libros (PDF y EPUB) de "Mi Diario/Libros" y se los pasa a la app.
  */
 
-const VERSION_API = 14;
+const VERSION_API = 15;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -97,7 +97,9 @@ function doPost(e) {
       'libros.descargar': (d) => descargarLibro_(d),
       'libros.portada': (d) => guardarPortada_(d),
       'libros.leerPortada': (d) => leerPortada_(d),
-      'libros.mover': (d) => moverLibro_(d)
+      'libros.mover': (d) => moverLibro_(d),
+      'subrayados.sincronizar': (d) => sincronizarSubrayados_(d),
+      'apuntes.agregarCita': (d) => agregarCitaApunte_(d)
     };
     const accion = acciones[pedido.accion];
     if (!accion) return json_({ ok: false, error: 'Acción desconocida: ' + pedido.accion });
@@ -490,6 +492,13 @@ const FUCSIA = '#d8487a';
 // Colores de letra de la app (los mismos tonos que en modo claro) y tamaños: s = pequeña, g = grande
 const COLORES_TEXTO_ = { f: FUCSIA, r: '#d9727f', l: '#a66aa2', d: '#5f73a8', p: '#5b8fb8', m: '#4e9a7b' };
 const COLOR_REF_CITA = '#d9727f', COLOR_VERSION_CITA = '#8a8296';
+// Los 5 colores de los destacados (Biblia y libros), en tonos que se leen como letra
+const COLORES_SUBRAYADO_ = ['#d9727f', '#5b8fb8', '#5f73a8', '#a66aa2', '#4e9a7b'];
+function enlaceLibro_(bl) {
+  // el color y la ubicación van al final del enlace, para leerlos de vuelta (y para saltar al lugar)
+  return 'https://drive.google.com/file/d/' + encodeURIComponent(bl.id || '') + '/view#midiario=' +
+    encodeURIComponent('c:' + (Number(bl.c) || 0) + '&p:' + String(bl.p || ''));
+}
 const TAMANOS_ = { s: 9, n: 11, g: 14 };
 function rgbHex_(h) { h = String(h || '').replace('#', ''); if (h.length === 3) h = h.replace(/(.)/g, '$1$1'); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); }
 // Pasa un color de Docs a la letra de la paleta: el tono exacto, o el más parecido.
@@ -840,6 +849,23 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
       tx.setItalic(cab.length + 2, largo - 1, true);
       return;
     }
+    if (bl.t === 'q') {
+      // Cita de un libro: «“texto” — Libro · Pág. 12»; el libro enlaza a su archivo en Drive
+      const cuerpoQ = '“' + texto + '”', libroQ = String(bl.l || 'Libro'), lugarQ = bl.lu ? ' · ' + bl.lu : '';
+      p = parrafo(cuerpoQ + ' — ' + libroQ + lugarQ);
+      p.setHeading(H.NORMAL);
+      const tx = p.editAsText();
+      tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null); tx.setUnderline(false); tx.setFontSize(TAMANOS_.n);
+      tx.setItalic(0, cuerpoQ.length - 1, true);
+      const iL = cuerpoQ.length + 3, fL = iL + libroQ.length - 1;
+      tx.setLinkUrl(iL, fL, enlaceLibro_(bl));
+      tx.setItalic(iL, fL, true);
+      tx.setForegroundColor(iL, fL, COLORES_SUBRAYADO_[Number(bl.c) || 0] || COLOR_REF_CITA);
+      tx.setUnderline(iL, fL, true);
+      tx.setForegroundColor(cuerpoQ.length, iL - 1, COLOR_VERSION_CITA);
+      if (lugarQ) { tx.setForegroundColor(fL + 1, fL + lugarQ.length, COLOR_VERSION_CITA); tx.setFontSize(fL + 1, fL + lugarQ.length, TAMANOS_.s); }
+      return;
+    }
     if (bl.t === 'ul' || bl.t === 'ol') {
       p = cuerpo.appendListItem(texto || ' ');
       p.setGlyphType(bl.t === 'ol' ? DocumentApp.GlyphType.NUMBER : DocumentApp.GlyphType.BULLET);
@@ -961,6 +987,21 @@ function leerBloques_(cuerpo, cualquierColor) {
       const cuerpoCita = (i >= 0 ? texto.slice(i + 2) : texto).trim().replace(/^[“"]/, '').replace(/[”"]$/, '');
       bloques.push({ t: 'c', ref: ref, v: ver, r: [[cuerpoCita, '']] });
       continue;
+    }
+    // ¿es una cita de un libro? («“texto” — Libro · Pág. 12», con el libro enlazado a Drive)
+    if (t === 'p' && /^[“"]/.test(texto) && texto.indexOf('” — ') > 0) {
+      const k = texto.lastIndexOf('” — ');
+      const url = String(tx.getLinkUrl(k + 4) || '');
+      const m = url.match(/drive\.google\.com\/file\/d\/([^/?#]+)/);
+      if (m) {
+        const resto = texto.slice(k + 4), sep = resto.indexOf(' · ');
+        const frag = decodeURIComponent((url.split('#midiario=')[1] || ''));
+        const datos = {};
+        frag.split('&').forEach(par => { const i = par.indexOf(':'); if (i > 0) datos[par.slice(0, i)] = par.slice(i + 1); });
+        bloques.push({ t: 'q', l: sep >= 0 ? resto.slice(0, sep) : resto, lu: sep >= 0 ? resto.slice(sep + 3) : '', id: m[1],
+          c: Number(datos.c) || 0, p: datos.p || '', r: [[texto.slice(1, k), '']] });
+        continue;
+      }
     }
     const r = [];
     if (texto) {
@@ -1252,6 +1293,43 @@ function moverLibro_(d) {
   return { estante: nombre };
 }
 
+/* ---------- Subrayados de los libros ----------
+ * Cada subrayado: libro (id del archivo), color 0-4 (los de la Biblia), texto, comentario,
+ * ubicación (JSON: página o capítulo y la posición del texto) y el lugar para mostrar ("Pág. 12"). */
+const COLUMNAS_SUBRAYADOS = ['Id', 'Libro', 'Título del libro', 'Color', 'Texto', 'Comentario', 'Ubicación', 'Lugar', 'Actualizado', 'Borrado'];
+function sincronizarSubrayados_(d) {
+  const libro = abrirLibro_();
+  const hoja = asegurarHoja_(libro, 'Subrayados', COLUMNAS_SUBRAYADOS, [150, 200, 200, 60, 360, 260, 160, 110, 130, 70]);
+  const subrayados = mezclarTabla_(hoja, COLUMNAS_SUBRAYADOS, d.subrayados,
+    f => ({ libro: String(f[1]), ti: String(f[2]), c: Number(f[3]) || 0, x: String(f[4]), com: String(f[5] || ''), pos: String(f[6] || ''), lu: String(f[7] || ''), t: Number(f[8]) || 0 }),
+    (id, s) => [id, s.libro, s.ti || '', s.c || 0, s.x || '', s.com || '', s.pos || '', s.lu || '', s.t || 0, false],
+    x => ({ libro: String(x.libro || ''), ti: String(x.ti || '').slice(0, 200), c: Math.max(0, Math.min(4, Number(x.c) || 0)), x: String(x.x || '').slice(0, 5000),
+            com: String(x.com || '').slice(0, 5000), pos: String(x.pos || '').slice(0, 300), lu: String(x.lu || '').slice(0, 80), t: Number(x.t) || Date.now() }));
+  return { subrayados: subrayados };
+}
+
+// Agrega una cita de libro al final de un apunte, escribiendo directo en su Doc
+function agregarCitaApunte_(d) {
+  const hA = abrirLibro_().getSheetByName('Apuntes');
+  const filas = leerTabla_(hA, COLUMNAS_APUNTES.length);
+  const f = filas.find(x => x[0] === d.id);
+  if (!f || esVerdad_(f[8])) throw new Error('No encontré ese apunte.');
+  if (!f[5]) throw new Error('Ese apunte todavía no está en Docs: abre Apuntes un momento para que se guarde y vuelve a intentarlo.');
+  const q = d.bloque || {};
+  const bloque = { t: 'q', l: String(q.l || 'Libro').slice(0, 200), lu: String(q.lu || '').slice(0, 80), id: String(q.id || ''),
+    c: Math.max(0, Math.min(4, Number(q.c) || 0)), p: String(q.p || '').slice(0, 100), r: [[String((q.r && q.r[0] && q.r[0][0]) || '').slice(0, 5000), '']] };
+  const doc = DocumentApp.openById(String(f[5]));
+  const tab = String(f[9] || '');
+  const cuerpo = cuerpoDe_(doc, tab);
+  const bloques = leerBloques_(cuerpo).b.concat([bloque]);
+  escribirBloques_(cuerpo, bloques, tab ? null : String(f[1]), String(f[4] || ''));
+  doc.saveAndClose();
+  const t = Math.max((Number(f[6]) || 0) + 1, Date.now());
+  f[6] = t; f[7] = t; f[10] = huella_(bloques);
+  escribirTabla_(hA, COLUMNAS_APUNTES.length, filas);
+  return { t: t };
+}
+
 /* =====================================================================
  * 9) UTILIDADES
  * ===================================================================== */
@@ -1287,6 +1365,7 @@ function prepararHojas_(libro) {
   asegurarHoja_(libro, 'Ramos', COLUMNAS_RAMOS, [140, 200, 180, 100, 60, 130, 70]);
   asegurarHoja_(libro, 'Horario', COLUMNAS_HORARIO, [140, 140, 50, 70, 70, 100, 130, 70]);
   asegurarHoja_(libro, 'Libros', COLUMNAS_LIBROS, [200, 260, 90, 200, 70, 200, 130]);
+  asegurarHoja_(libro, 'Subrayados', COLUMNAS_SUBRAYADOS, [150, 200, 200, 60, 360, 260, 160, 110, 130, 70]);
   asegurarHoja_(libro, 'Frases', COLUMNAS_FRASES, [200, 120, 180, 50, 200, 420, 120, 70, 300, 140, 90, 140, 200, 200]);
   // borra la pestaña vacía que Google crea por defecto
   ['Hoja 1', 'Sheet1'].forEach(n => {

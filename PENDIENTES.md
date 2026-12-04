@@ -1,7 +1,6 @@
 # Pendientes de Mi Diario
 
 ## Próximos
-- [ ] Libros, etapa 2: subrayados y comentarios (colores de la paleta), lista «Mis subrayados» por libro
 - [ ] Libros, etapa 3: libro arriba del apunte (pantalla dividida), marcas «p. 45» que saltan a la página, ver los apuntes de un libro
 - [ ] Finanzas (con Google Sheets)
 - [ ] Universidad: usar los ramos y el horario del calendario; promedios con las notas de las pruebas
@@ -19,6 +18,7 @@
   - Compartir planes **sin** el texto del estudio (división, lecturas y tareas), con enlace al sitio oficial para leer cada mensaje: el texto de Living Stream Ministry tiene todos los derechos reservados
 
 ## Hecho
+- [x] Libros, etapa 2: subrayados con los 5 colores de la Biblia (EPUB y PDF con texto), comentarios, una lista con todos los subrayados (filtros por libro, color, con comentario y buscador), saltar al lugar exacto, y «Enviar a un apunte» como cita del libro (también en Docs)
 - [x] Libros, etapa 1: biblioteca (Mi Diario/Libros, subcarpetas = estantes), Leyendo / Por leer / Leídos automáticos, portadas (subir imagen, primera página del PDF, la del EPUB o una generada), descargar o quitar del celular, lector de PDF (zoom, ir a página, índice) y EPUB (tamaño de letra, índice), recuerda dónde ibas entre aparatos
 - [x] Apuntes: índice de títulos en un panel a la izquierda (salta al título y marca dónde vas) y segundo nivel de título (subtítulo = Título 3 en Docs); la T rota texto → título → subtítulo
 - [x] Apuntes: se conservan los espacios al inicio de la línea (sangría)

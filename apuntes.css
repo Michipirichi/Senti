@@ -197,6 +197,12 @@ body.con-indice #v-editor { margin-left: min(46vw, 280px); padding-left: 8px; pa
 }
 .barra-formato .b-minuto { color: var(--r-acc); }
 
+/* Cita de un libro (desde un subrayado) */
+.cita-libro { margin: 4px 0 6px 4px; padding: 2px 0 2px 12px; border-left: 2px solid var(--cl, #f3a0ad); user-select: none; -webkit-user-select: none; font-weight: 400; }
+.cita-libro .cl-txt { font-family: Georgia, serif; font-style: italic; color: var(--r-tx); line-height: 1.55; }
+.cita-libro .cl-src { font-size: .78rem; color: var(--r-mu); margin-top: 2px; }
+.cita-libro .cl-libro { font-style: italic; color: var(--tc-r); text-decoration: underline dotted 1.5px; text-underline-offset: 3px; cursor: pointer; }
+
 /* Citas colapsables: cerradas son una línea más del apunte; abiertas, el versículo con una línea rosada fina */
 .ed-texto .cita, .cita {
   display: block; margin: 2px 0; user-select: none; -webkit-user-select: none;

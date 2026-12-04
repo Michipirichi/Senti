@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Subrayados · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <link rel="stylesheet" href="libros.css">
+  <script src="tema.js"></script>
+  <style>
+    .filtros { display: grid; gap: 8px; margin-bottom: 6px; }
+    .fila-filtros { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+    .fila-filtros::-webkit-scrollbar { display: none; }
+    .sel-libro { flex: 1; min-width: 0; border: 0; border-radius: 999px; padding: 7px 12px; background: var(--r-s2); color: var(--r-tx); font: inherit; font-weight: 600; font-size: .85rem; }
+    .chip-com { flex: none; border: 0; border-radius: 999px; padding: 7px 12px; background: var(--r-s2); color: var(--r-tx); font: inherit; font-weight: 600; font-size: .85rem; }
+    .chip-com.activo { background: var(--r-tx); color: var(--r-bg); }
+    .puntos-color { display: flex; gap: 10px; align-items: center; }
+    .puntos-color button { width: 28px; height: 28px; border-radius: 50%; border: 3px solid transparent; flex: none; }
+    .puntos-color button.activo { border-color: var(--r-tx); }
+    .nombre-color { font-size: .8rem; color: var(--r-mu); font-weight: 600; }
+    .lista-sb { display: grid; gap: 8px; margin-top: 10px; }
+    .item-sb { display: block; width: 100%; border: 0; text-align: left; color: var(--r-tx); background: var(--r-s2); border-radius: 14px; padding: 10px 12px 10px 14px; font: inherit; box-shadow: inset 4px 0 0 var(--sb); }
+    .item-sb .x { font-family: Georgia, serif; font-style: italic; font-size: .98rem; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+    .item-sb .com { font-size: .88rem; margin-top: 6px; line-height: 1.45; }
+    .item-sb .de { font-size: .76rem; color: var(--r-mu); margin-top: 4px; }
+    .contador { font-size: .78rem; color: var(--r-mu); margin: 12px 2px 0; }
+  </style>
+</head>
+<body>
+  <header class="rbar">
+    <button id="btn-volver" class="ib" aria-label="Volver">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="barra-titulo">Subrayados</div>
+    <span class="ib" style="visibility:hidden"></span>
+  </header>
+  <main class="biblioteca">
+    <input id="buscar" class="buscar" type="search" placeholder="Buscar una frase o comentario" autocomplete="off">
+    <div class="filtros">
+      <div class="fila-filtros">
+        <select id="f-libro" class="sel-libro" aria-label="Libro"></select>
+        <button id="f-com" class="chip-com">Con comentario</button>
+      </div>
+      <div class="puntos-color" id="f-colores"><span id="f-nombre" class="nombre-color"></span></div>
+    </div>
+    <p id="contador" class="contador"></p>
+    <div id="lista" class="lista-sb"></div>
+    <div id="vacio" class="vacio-lib" hidden>
+      <p><b>Todavía no tienes subrayados.</b></p>
+      <p>Mientras lees, selecciona un texto con el dedo y elige un color.</p>
+    </div>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="libros-comun.js"></script>
+  <script src="subrayados.js"></script>
+</body>
+</html>

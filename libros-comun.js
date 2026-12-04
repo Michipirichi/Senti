@@ -247,7 +247,53 @@ const Libros = (() => {
     return c;
   }
 
+  // ---------- Subrayados ----------
+  const CLAVE_SB = "miDiario.subrayados";
+  const COLORES_SB = ["#f3a0ad", "#bed1e3", "#92a1c3", "#cca1c9", "#bfdccf"];   // los mismos de la Biblia
+  const NOMBRES_SB = ["Promesas", "Oración", "Enseñanza", "Me encanta", "Menta"];
+  let sb = leerLS(CLAVE_SB, {});
+  const guardarSb = () => { try { localStorage.setItem(CLAVE_SB, JSON.stringify(sb)); } catch (e) {} };
+  function nombresColores() {
+    const n = leerLS("miDiario.biblia.categorias", []);
+    return NOMBRES_SB.map((x, i) => (n[i] && String(n[i]).trim()) || x);
+  }
+  const subrayadosVivos = (libro) => Object.entries(sb).filter(([, s]) => !s.borrado && (!libro || s.libro === libro));
+  function guardarSubrayado(id, datos) {
+    const prev = sb[id];
+    sb[id] = Object.assign({}, prev && !prev.borrado ? prev : {}, datos, { t: ahoraT(prev) });
+    delete sb[id].borrado;
+    guardarSb();
+    programarSyncSb();
+    return sb[id];
+  }
+  function borrarSubrayado(id) {
+    sb[id] = { borrado: true, t: ahoraT(sb[id]) };
+    guardarSb();
+    programarSyncSb();
+  }
+  let tSb = null, sbEnCurso = null;
+  function programarSyncSb(ms) { if (!Nube.activa()) return; clearTimeout(tSb); tSb = setTimeout(sincronizarSubrayados, ms == null ? 2500 : ms); }
+  async function sincronizarSubrayados() {
+    if (!Nube.activa() || !Nube.claveGuardada()) return false;
+    if (sbEnCurso) return sbEnCurso;
+    clearTimeout(tSb);
+    sbEnCurso = (async () => {
+      const enviados = JSON.stringify(sb);
+      const r = await Nube.llamar("subrayados.sincronizar", { subrayados: sb });
+      const fusion = Object.assign({}, r.subrayados || {});
+      Object.keys(sb).forEach(id => { if (!fusion[id] || (sb[id].t || 0) > (fusion[id].t || 0)) fusion[id] = sb[id]; });
+      sb = fusion;
+      guardarSb();
+      if (JSON.stringify(sb) !== enviados) programarSyncSb();
+      return true;
+    })();
+    try { return await sbEnCurso; } finally { sbEnCurso = null; }
+  }
+  const nuevoIdSb = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
   return {
+    COLORES_SB, nombresColores, subrayadosVivos, subrayado: (id) => sb[id], guardarSubrayado, borrarSubrayado,
+    sincronizarSubrayados, nuevoIdSb,
     pdfjs, primeraPaginaPDF,
     get datos() { return datos; }, estado, cambiar, sincronizar, programarSync,
     descargar, archivo, quitar, estaDescargado: (id) => !!descargados[id], bytesEnCelular, formatoMB,

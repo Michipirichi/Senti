@@ -6,6 +6,7 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 - Página principal con saludo según la hora (Buenos días / tardes / noches) y versículo del día (Reina-Valera 1909).
 - Cumpleaños del día (de Google Calendar) en una píldora menta bajo el saludo; solo aparece si alguien está de cumpleaños.
 - **Libros:** biblioteca con tus PDF y EPUB de *Mi Diario/Libros* (cada subcarpeta es un estante), separada en Leyendo, Por leer y Leídos (cambian solos). Portadas propias o automáticas. Cada libro se descarga al celular para leerlo sin internet y se puede quitar para ahorrar espacio. Lector de PDF (zoom, ir a página, índice) y de EPUB (tamaño de letra, índice) que recuerda dónde ibas, también entre aparatos.
+- **Subrayados:** al leer, seleccionas un texto y eliges uno de los 5 colores de la Biblia; puedes agregarle un comentario o enviarlo a un apunte como cita del libro. Todos quedan en una sola lista con filtros, y al tocar uno se abre el libro en ese lugar.
 - Seis accesos directos (2 × 3): Finanzas, Universidad, Biblia, Apuntes, Libros y Calendario.
 - **Calendario:** vista Mes (puntitos por evento) y Semana (barras por hora, con el horario de clases encima si se quiere); crear, editar y borrar eventos de Google Calendar; marcar un evento como Prueba o Entrega de un ramo y, cuando la prueba ya pasó, agregar la nota. Pestaña Horario con los ramos (profesor, sala y color) y las fechas del semestre. Los eventos que se repiten solo se ven (se cambian en Google Calendar).
 - Barra lateral colapsable con los accesos.
@@ -32,7 +33,9 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 | `calendario.html` / `calendario.css` / `calendario.js` | Calendario, horario, ramos y notas de pruebas |
 | `libros.html` / `libros.css` / `libros.js` | Biblioteca de libros |
 | `lector.html` / `lector.css` / `lector.js` | Lector de PDF (PDF.js) y EPUB |
-| `libros-comun.js` | Descargas, portadas, estados y lectura de EPUB |
+| `libros-comun.js` | Descargas, portadas, estados, subrayados y lectura de EPUB |
+| `lector-sb.js` | Subrayar, comentar y enviar a un apunte desde el lector |
+| `subrayados.html` / `subrayados.js` | Lista de todos los subrayados |
 | `tema.js` | Modo claro, oscuro o según el sistema |
 | `frases.js` | Frases destacadas de los estudios |
 | `PENDIENTES.md` | Lista de pendientes e ideas |
@@ -55,4 +58,5 @@ Todo pasa por un solo proyecto de Apps Script (`apps-script/Codigo.gs`), impleme
 - Guarda los apuntes en *Mi Diario/Apuntes*: cada carpeta elige un Doc con pestañas (una por apunte) o un Doc por apunte con su título arriba. Las pestañas usan el servicio avanzado **Google Docs API** del script y trae a la app lo que se edite en Docs (títulos, listas, negrita, cursiva, 6 colores de letra y 3 tamaños).
 - Lee y escribe en Google Calendar. Las pruebas y entregas guardan etiquetas privadas en el evento (tipo, ramo y nota). Los ramos y el horario van en las pestañas *Ramos* y *Horario*, y las fechas del semestre en *Ajustes*.
 - Lista los libros de *Mi Diario/Libros*, los entrega por partes a la app y guarda su estado en la pestaña *Libros*. Las portadas van en *Mi Diario/Portadas de libros*.
+- Guarda los subrayados en la pestaña *Subrayados* y puede agregar una cita de libro al final de un apunte.
 - Respalda las frases destacadas de los estudios en la pestaña *Frases*, las destaca en el Doc de origen y publica sus comentarios en el panel de comentarios del Doc (con la frase citada).

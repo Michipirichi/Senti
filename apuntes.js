@@ -83,9 +83,23 @@ function htmlCita(ref, v, texto) {
     `<span class="quitar" role="button" aria-label="Quitar la cita">${ICONO_X}</span></div>` +
     `<div class="cita-txt">${esc(texto)}</div></div>`;
 }
+// Cita de un libro (viene de un subrayado): el texto y abajo el libro con la página o capítulo
+const COLORES_SUBRAYADO = ["#f3a0ad", "#bed1e3", "#92a1c3", "#cca1c9", "#bfdccf"];
+const escA = (s) => esc(String(s == null ? "" : s)).replace(/"/g, "&quot;");
+function htmlCitaLibro(b) {
+  const texto = (b.r || []).map(r => r[0]).join("");
+  return `<div class="cita-libro" contenteditable="false" data-l="${escA(b.l)}" data-id="${escA(b.id)}" data-lu="${escA(b.lu)}" data-c="${Number(b.c) || 0}" data-p="${escA(b.p)}" style="--cl:${COLORES_SUBRAYADO[Number(b.c) || 0]}">` +
+    `<div class="cl-txt">“${esc(texto)}”</div>` +
+    `<div class="cl-src"><span class="cl-libro" role="link">${esc(b.l || "Libro")}</span>${b.lu ? " · " + esc(b.lu) : ""}</div></div>`;
+}
 function bloquesAHTML(bloques) {
   let s = "", lista = null;
   (bloques || []).forEach(b => {
+    if (b.t === "q") {
+      if (lista) { s += `</${lista}>`; lista = null; }
+      s += htmlCitaLibro(b);
+      return;
+    }
     if (b.t === "c") {
       if (lista) { s += `</${lista}>`; lista = null; }
       s += htmlCita(b.ref, b.v, (b.r || []).map(r => r[0]).join(""));
@@ -177,6 +191,13 @@ function htmlABloques(raiz) {
     const cerrar = () => { if (actual) { out.push(actual); actual = null; } };
     cont.childNodes.forEach(n => {
       const tag = n.nodeType === 1 ? n.tagName : "";
+      if (n.nodeType === 1 && n.classList.contains("cita-libro")) {
+        cerrar();
+        const tx = n.querySelector(".cl-txt");
+        out.push({ t: "q", l: n.dataset.l || "", id: n.dataset.id || "", lu: n.dataset.lu || "", c: Number(n.dataset.c) || 0, p: n.dataset.p || "",
+          r: [[tx ? tx.textContent.replace(/^“/, "").replace(/”$/, "") : "", ""]] });
+        return;
+      }
       if (n.nodeType === 1 && n.classList.contains("cita")) {
         cerrar();
         const tx = n.querySelector(".cita-txt");
@@ -209,7 +230,7 @@ function htmlABloques(raiz) {
   // los saltos de línea dentro de un bloque se convierten en bloques aparte
   const final = [];
   out.forEach(b => {
-    if (b.t === "c") { final.push(b); return; }
+    if (b.t === "c" || b.t === "q") { final.push(b); return; }
     const r = b.r.slice();
     while (r.length && /\n$/.test(r[r.length - 1][0])) { r[r.length - 1][0] = r[r.length - 1][0].replace(/\n+$/, ""); if (!r[r.length - 1][0]) r.pop(); }
     let act = { t: b.t, r: [] };
@@ -226,7 +247,7 @@ function htmlABloques(raiz) {
   while (final.length && !final[final.length - 1].r.length) final.pop();
   return final;
 }
-const textoPlano = (bloques) => (bloques || []).map(b => (b.t === "c" ? b.ref + " " : "") + (b.r || []).map(r => r[0]).join("")).join(" ").replace(/\s+/g, " ").trim();
+const textoPlano = (bloques) => (bloques || []).map(b => (b.t === "c" ? b.ref + " " : b.t === "q" ? (b.l || "") + " " : "") + (b.r || []).map(r => r[0]).join("")).join(" ").replace(/\s+/g, " ").trim();
 
 // ---------- Sincronización con Google ----------
 let tSync = null, sincronizando = false, otraVez = false, avisado = false;
@@ -1199,6 +1220,18 @@ function marcarBotones() {
   });
 }
 document.addEventListener("selectionchange", marcarBotones);
+
+// Tocar el nombre del libro de una cita abre el libro en ese lugar
+$("ed-texto").addEventListener("click", (e) => {
+  const l = e.target.closest(".cl-libro");
+  if (!l) return;
+  const c = l.closest(".cita-libro");
+  let desc = {};
+  try { desc = JSON.parse(localStorage.getItem("miDiario.libros.descargados")) || {}; } catch (x) {}
+  const ir = () => { location.href = "lector.html?id=" + encodeURIComponent(c.dataset.id) + (c.dataset.p ? "&ir=" + encodeURIComponent(c.dataset.p) : ""); };
+  if (desc[c.dataset.id]) { guardarEditor().finally(ir); }
+  else aviso("Ese libro no está descargado en este celular. Ábrelo una vez desde Libros.");
+});
 
 // ---------- Menú «A»: color y tamaño del texto ----------
 let rangoFormato = null;
