@@ -1,13 +1,15 @@
 # Pendientes de Mi Diario
 
 ## Próximos
-- [ ] Finanzas (con Google Sheets)
+- [x] Finanzas: cuentas (banco, alcancía, beca), diezmo y ahorro por apartar, fijos, topes, metas y categorías
 
 ## Por confirmar con uso real
 - [ ] Universidad: ver si la U calcula el promedio para becas ponderado por créditos y si cuenta los reprobados (los créditos ya están cargados)
 - [ ] Probar Libros con mis libros reales (EPUB con estilos raros, PDF grandes)
 - [ ] Probar el calendario con mi cuenta real (calendarios compartidos, eventos que se repiten)
 - [ ] Probar un video público real de Facebook (el reproductor se probó con un simulador)
+
+- [ ] Finanzas: revisar con mis movimientos reales que el «por apartar» cuadre con lo que hago
 
 ## Ideas flotantes
 - [ ] App de la Biblia para una amiga (pendiente de conversar con ella qué quiere)

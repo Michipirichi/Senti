@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Diario">
+  <title>Finanzas · Mi Diario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="biblia.css">
+  <link rel="stylesheet" href="finanzas.css">
+  <script src="tema.js"></script>
+</head>
+<body>
+  <header class="rbar">
+    <a href="index.html" class="ib" aria-label="Volver al inicio">
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>
+    </a>
+    <button id="mes-ant" class="ib chico" aria-label="Mes anterior"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button id="mes-tit" class="f-titulo"></button>
+    <button id="mes-sig" class="ib chico" aria-label="Mes siguiente"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <span id="estado-sync" class="estado-sync"></span>
+    <button id="btn-ajustes" class="ib" aria-label="Ajustes de finanzas">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <main class="f-main">
+    <section class="saldo-card">
+      <button id="c-banco" class="cta-principal"><span class="t-l">Banco · disponible</span><span id="s-banco" class="s-grande"></span></button>
+      <div class="cuentas-mini">
+        <button id="c-alcancia"><span>🐷 Alcancía</span><b id="s-alcancia"></b></button>
+        <button id="c-beca"><span>🍽️ Beca alimentación</span><b id="s-beca"></b></button>
+      </div>
+    </section>
+
+    <div class="mes-res">
+      <div><span class="t-l">Ingresos</span><b id="m-ing" class="verde"></b></div>
+      <div><span class="t-l">Gastos</span><b id="m-gas"></b></div>
+      <div><span class="t-l">Saldo del mes</span><b id="m-sal"></b></div>
+    </div>
+    <p id="m-alcancia" class="nota-alcancia" hidden></p>
+
+    <section id="apartar" class="caja">
+      <p class="caja-tit">Por apartar este mes</p>
+      <div class="apartar-fila"><span>🙏 Diezmo</span><span id="ap-diezmo"></span></div>
+      <div class="barra-av"><i id="ap-diezmo-b" style="background:#cca1c9"></i></div>
+      <div class="apartar-fila"><span>🐷 Ahorro</span><span id="ap-ahorro"></span></div>
+      <div class="barra-av"><i id="ap-ahorro-b" style="background:#bfdccf"></i></div>
+      <div class="botones-ap">
+        <button id="btn-dar-diezmo">Dar diezmo</button>
+        <button id="btn-apartar">Pasar a la alcancía</button>
+      </div>
+    </section>
+
+    <section class="caja">
+      <p class="caja-tit">Gastos por categoría</p>
+      <div id="por-cat"></div>
+    </section>
+
+    <section id="sec-metas" class="caja">
+      <p class="caja-tit">Metas de ahorro <button id="btn-meta" class="mini-btn">+ Meta</button></p>
+      <div id="metas"></div>
+    </section>
+
+    <h2 class="h-sec">Movimientos</h2>
+    <div id="movs"></div>
+  </main>
+
+  <button id="btn-nuevo" class="btn-nuevo" aria-label="Agregar movimiento"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+
+  <div id="velo" class="velo" hidden></div>
+
+  <!-- Hoja: movimiento -->
+  <section id="hoja-mov" class="hoja hoja-alta" hidden aria-label="Movimiento">
+    <div class="hoja-asa"></div>
+    <div id="hm-tipo" class="seg seg3">
+      <button data-t="gasto">Gasto</button><button data-t="ingreso">Ingreso</button><button data-t="transf">Transferencia</button>
+    </div>
+    <div class="monto-fila"><span>$</span><input id="hm-monto" type="text" inputmode="numeric" placeholder="0" autocomplete="off"></div>
+    <input id="hm-desc" class="campo" type="text" maxlength="120" placeholder="Descripción (opcional)">
+    <div id="hm-cats" class="chips-cat"></div>
+    <div class="fila-2">
+      <label class="etq" id="hm-lbl-cuenta">Cuenta<select id="hm-cuenta" class="campo"></select></label>
+      <label class="etq" id="hm-lbl-hacia" hidden>Hacia<select id="hm-hacia" class="campo"></select></label>
+      <label class="etq">Fecha<input id="hm-fecha" class="campo" type="date"></label>
+    </div>
+    <div id="hm-reparto" class="reparto"></div>
+    <label id="hm-fila-sinda" class="interruptor"><input type="checkbox" id="hm-sinda"> <span>Sin diezmo ni ahorro (por ejemplo, una devolución)</span></label>
+    <label id="hm-fila-fijo" class="interruptor"><input type="checkbox" id="hm-fijo"> <span>Se repite cada mes</span></label>
+    <p id="hm-error" class="error-hoja" hidden></p>
+    <div class="acciones">
+      <button id="hm-borrar" class="peligro">Eliminar</button>
+      <button id="hm-cancelar">Cancelar</button>
+      <button id="hm-guardar" class="principal">Guardar</button>
+    </div>
+  </section>
+
+  <!-- Hoja: cuenta (ajustar saldo) -->
+  <section id="hoja-cuenta" class="hoja" hidden aria-label="Cuenta">
+    <div class="hoja-asa"></div>
+    <p id="hc-tit" class="hoja-titulo-grande"></p>
+    <p class="u-sub">Si el saldo no coincide con el de tu banco, escribe el que aparece allá y lo corrijo.</p>
+    <div class="monto-fila"><span>$</span><input id="hc-saldo" type="text" inputmode="numeric"></div>
+    <div class="acciones"><span></span><button id="hc-cancelar">Cancelar</button><button id="hc-guardar" class="principal">Ajustar saldo</button></div>
+  </section>
+
+  <!-- Hoja: meta -->
+  <section id="hoja-meta" class="hoja" hidden aria-label="Meta de ahorro">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo-grande" id="hme-tit">Nueva meta</p>
+    <input id="hme-n" class="campo" type="text" maxlength="60" placeholder="Nombre (ej.: Notebook nuevo)">
+    <div class="fila-2">
+      <label class="etq">Cuánto necesitas<input id="hme-obj" class="campo" type="text" inputmode="numeric" placeholder="$ 0"></label>
+      <label class="etq">Cuánto llevas<input id="hme-lleva" class="campo" type="text" inputmode="numeric" placeholder="$ 0"></label>
+    </div>
+    <div class="acciones"><button id="hme-borrar" class="peligro">Eliminar</button><button id="hme-cancelar">Cancelar</button><button id="hme-guardar" class="principal">Guardar</button></div>
+  </section>
+
+  <!-- Hoja: ajustes -->
+  <section id="hoja-ajustes" class="hoja hoja-alta" hidden aria-label="Ajustes">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo">Diezmo y ahorro</p>
+    <div class="fila-2">
+      <label class="etq">Diezmo (% del ingreso)<input id="aj-diezmo" class="campo" type="number" min="0" max="100" step="1"></label>
+      <label class="etq">Ahorro (% de lo que queda)<input id="aj-ahorro" class="campo" type="number" min="0" max="100" step="1"></label>
+    </div>
+    <p class="hoja-titulo">Gastos e ingresos fijos</p>
+    <div id="aj-fijos" class="lista-aj"></div>
+    <p class="hoja-titulo">Categorías <button id="aj-nueva-cat" class="mini-btn">+ Nueva</button></p>
+    <div id="aj-cats" class="lista-aj"></div>
+    <div class="acciones"><span></span><span></span><button id="aj-listo" class="principal">Listo</button></div>
+  </section>
+
+  <!-- Hoja: categoría -->
+  <section id="hoja-cat" class="hoja" hidden aria-label="Categoría">
+    <div class="hoja-asa"></div>
+    <p class="hoja-titulo-grande" id="hca-tit">Categoría</p>
+    <div class="fila-emoji">
+      <input id="hca-e" class="campo campo-emoji" type="text" maxlength="4" placeholder="🙂">
+      <input id="hca-n" class="campo" type="text" maxlength="40" placeholder="Nombre">
+    </div>
+    <div id="hca-colores" class="colores-6"></div>
+    <div id="hca-fila-tope">
+      <label class="etq">Tope mensual (opcional)<input id="hca-tope" class="campo" type="text" inputmode="numeric" placeholder="Sin tope"></label>
+    </div>
+    <label id="hca-fila-sinda" class="interruptor"><input type="checkbox" id="hca-sinda"> <span>Estos ingresos no llevan diezmo ni ahorro</span></label>
+    <div class="acciones"><button id="hca-borrar" class="peligro">Eliminar</button><button id="hca-cancelar">Cancelar</button><button id="hca-guardar" class="principal">Guardar</button></div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="finanzas.js"></script>
+</body>
+</html>

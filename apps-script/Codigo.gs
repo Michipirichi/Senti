@@ -18,7 +18,7 @@
  *  - Lista tus libros (PDF y EPUB) de "Mi Diario/Libros" y se los pasa a la app.
  */
 
-const VERSION_API = 17;
+const VERSION_API = 18;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -100,6 +100,7 @@ function doPost(e) {
       'libros.mover': (d) => moverLibro_(d),
       'subrayados.sincronizar': (d) => sincronizarSubrayados_(d),
       'universidad.sincronizar': (d) => sincronizarUniversidad_(d),
+      'finanzas.sincronizar': (d) => sincronizarFinanzas_(d),
       'apuntes.agregarCita': (d) => agregarCitaApunte_(d)
     };
     const accion = acciones[pedido.accion];
@@ -1296,6 +1297,42 @@ function moverLibro_(d) {
   }
   f.moveTo(destino);
   return { estante: nombre };
+}
+
+/* ---------- Finanzas ----------
+ * Movimientos (pestaña "Finanzas", una fila por movimiento, fácil de leer en Sheets) y
+ * configuración (pestaña "Finanzas ajustes": categorías, gastos fijos, metas y porcentajes, como JSON). */
+const COLUMNAS_FINANZAS = ['Id', 'Fecha', 'Tipo', 'Monto', 'Descripción', 'Categoría', 'Cuenta', 'Hacia', 'Detalles', 'Actualizado', 'Borrado'];
+const COLUMNAS_FIN_AJUSTES = ['Id', 'Datos', 'Actualizado', 'Borrado'];
+function sincronizarFinanzas_(d) {
+  const libro = abrirLibro_();
+  const hM = asegurarHoja_(libro, 'Finanzas', COLUMNAS_FINANZAS, [120, 95, 90, 90, 220, 110, 90, 90, 160, 130, 70]);
+  const fecha = v => v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v || '').slice(0, 10);
+  const movs = mezclarTabla_(hM, COLUMNAS_FINANZAS, d.movs,
+    f => {
+      if (esVerdad_(f[10])) return { borrado: true, t: Number(f[9]) || 0 };
+      let extra = {};
+      try { extra = JSON.parse(f[8] || '{}'); } catch (e) {}
+      return Object.assign(extra, { f: fecha(f[1]), tipo: String(f[2]), monto: Number(f[3]) || 0, desc: String(f[4] || ''), cat: String(f[5] || ''),
+        cuenta: String(f[6] || ''), hacia: String(f[7] || ''), t: Number(f[9]) || 0 });
+    },
+    (id, m) => {
+      if (m.borrado) return [id, '', '', '', '', '', '', '', '', m.t || 0, true];
+      const extra = {};
+      ['sinDA', 'fijo'].forEach(k => { if (m[k]) extra[k] = m[k]; });
+      return [id, m.f || '', m.tipo || '', m.monto || 0, m.desc || '', m.cat || '', m.cuenta || '', m.hacia || '', Object.keys(extra).length ? JSON.stringify(extra) : '', m.t || 0, false];
+    },
+    x => ({ f: String(x.f || '').slice(0, 10), tipo: ['gasto', 'ingreso', 'transf', 'ajuste'].indexOf(x.tipo) >= 0 ? x.tipo : 'gasto',
+            monto: Math.round(Number(x.monto) || 0), desc: String(x.desc || '').slice(0, 120), cat: String(x.cat || '').slice(0, 40),
+            cuenta: String(x.cuenta || 'banco').slice(0, 20), hacia: String(x.hacia || '').slice(0, 20), sinDA: !!x.sinDA, fijo: String(x.fijo || '').slice(0, 40),
+            t: Number(x.t) || Date.now() }));
+  if (hM.getLastRow() > 1) hM.getRange(2, 2, hM.getLastRow() - 1, 1).setNumberFormat('@');
+  const hA = asegurarHoja_(libro, 'Finanzas ajustes', COLUMNAS_FIN_AJUSTES, [140, 500, 130, 70]);
+  const ajustes = mezclarTabla_(hA, COLUMNAS_FIN_AJUSTES, d.config,
+    f => { if (esVerdad_(f[3])) return { borrado: true, t: Number(f[2]) || 0 }; let x = {}; try { x = JSON.parse(f[1] || '{}'); } catch (e) {} x.t = Number(f[2]) || 0; return x; },
+    (id, x) => { const datos = Object.assign({}, x); delete datos.t; delete datos.borrado; return [id, x.borrado ? '' : JSON.stringify(datos), x.t || 0, !!x.borrado]; },
+    x => { const l = JSON.parse(JSON.stringify(x)); l.t = Number(x.t) || Date.now(); return l; });
+  return { movs: movs, config: ajustes };
 }
 
 /* ---------- Universidad ----------

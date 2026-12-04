@@ -154,6 +154,7 @@ function irArea(area) {
   if (area === "calendario") { location.href = "calendario.html"; return; }
   if (area === "libros") { location.href = "libros.html"; return; }
   if (area === "universidad") { location.href = "universidad.html"; return; }
+  if (area === "finanzas") { location.href = "finanzas.html"; return; }
   abrirMenu(false);
   mostrarAviso(`${NOMBRES[area] || "Esta sección"}: próximamente`);
 }

@@ -15,7 +15,7 @@ App web personal, pensada para el celular, para organizar distintas áreas de mi
 - Inicio de sesión una sola vez por dispositivo (nombre + PIN guardados en el navegador).
 - **Biblia:** lector de la Reina-Valera 1909 con lectura en cascada, selector libro → capítulo → versículo, buscador de frases (3 palabras o más), tamaño de letra y modo claro/oscuro. El texto se descarga una vez (unos 2 MB) desde el repositorio open-bibles y queda guardado en el dispositivo.
 - **Destacados:** tocar un versículo permite destacarlo con 4 colores de la paleta (con nombres editables); tocando otro versículo con la hoja abierta se selecciona un tramo de versículos seguidos, agregar un comentario corto (globito) y copiarlo. La lista "Mis destacados" los muestra filtrados por color o comentario. Por ahora se guardan en el dispositivo.
-- Finanzas y Universidad todavía muestran "próximamente".
+- **Finanzas:** saldo del banco, la alcancía y la beca de alimentación; gastos, ingresos y transferencias; diezmo (10 %) y ahorro (20 % de lo que queda) por apartar en cada ingreso del banco; gastos e ingresos fijos que se anotan solos cada mes, tope por categoría, metas de ahorro y «Ajustar saldo». Se guarda en las hojas "Finanzas" y "Finanzas ajustes".
 
 ## Archivos
 | Archivo | Qué contiene |
