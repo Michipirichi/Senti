@@ -18,7 +18,7 @@
  *  - Lista tus libros (PDF y EPUB) de "Mi Diario/Libros" y se los pasa a la app.
  */
 
-const VERSION_API = 19;
+const VERSION_API = 20;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -573,8 +573,25 @@ function quitarPestana_(docId, tabId) {
 }
 
 function cuerpoDe_(doc, tabId) {
-  return tabId ? doc.getTab(tabId).asDocumentTab().getBody() : doc.getBody();
+  if (!tabId) return doc.getBody();
+  const tab = doc.getTab(tabId);
+  if (!tab) throw new Error('No encuentro la pestaña del apunte en el Doc');
+  return tab.asDocumentTab().getBody();
 }
+// Abre un Doc y la pestaña indicada. Una pestaña recién creada con la API a veces tarda en
+// aparecer para DocumentApp: se cierra, se espera un poco y se vuelve a abrir.
+function abrirPestana_(docId, tabId) {
+  for (let i = 0; i < 5; i++) {
+    const doc = DocumentApp.openById(docId);
+    const tab = doc.getTab(tabId);
+    if (tab) return { doc: doc, cuerpo: tab.asDocumentTab().getBody() };
+    try { doc.saveAndClose(); } catch (e) {}
+    Utilities.sleep(700 * (i + 1));
+  }
+  throw new Error('Google Docs no terminó de crear la pestaña; se reintenta en la próxima sincronización');
+}
+// ¿El apunte quedó vacío? (sin texto ni citas)
+const bloquesVacios_ = b => !(b || []).some(x => x.t === 'c' || x.t === 'q' || (x.r || []).some(r => String(r[0] || '').trim()));
 
 function sincronizarApuntes_(d) {
   const libro = abrirLibro_();
@@ -690,12 +707,20 @@ function sincronizarApuntes_(d) {
         if (modo === 'pestanas') {
           const doc = docDeCarpeta(a.ca);
           const libre = pestanaLibre(doc);
-          a.doc = doc.getId();
-          a.tab = libre || crearPestana_(a.doc, a.ti);
-          if (libre) renombrarPestana_(a.doc, a.tab, a.ti);
-          const doc2 = DocumentApp.openById(a.doc);
-          escribirBloques_(cuerpoDe_(doc2, a.tab), bloques, null, a.v);
-          doc2.saveAndClose();
+          const docId = doc.getId();
+          doc.saveAndClose();   // si queda abierto, DocumentApp no ve la pestaña que crea la API
+          const tab = libre || crearPestana_(docId, a.ti);
+          if (libre) renombrarPestana_(docId, tab, a.ti);
+          let abierto;
+          try { abierto = abrirPestana_(docId, tab); }
+          catch (e) {
+            // no dejar una pestaña vacía: el apunte sigue donde estaba y se reintenta
+            if (!libre) { try { servicioDocs_().Documents.batchUpdate({ requests: [{ deleteTab: { tabId: tab } }] }, docId); } catch (e2) {} }
+            throw e;
+          }
+          escribirBloques_(abierto.cuerpo, bloques, null, a.v);
+          abierto.doc.saveAndClose();
+          a.doc = docId; a.tab = tab;   // recién ahora, cuando el contenido ya quedó escrito
         } else {
           const doc = DocumentApp.create(a.ti);
           a.doc = doc.getId(); a.tab = '';
@@ -711,9 +736,9 @@ function sincronizarApuntes_(d) {
         if (prev && prev.ti !== a.ti) renombrarPestana_(a.doc, a.tab, a.ti);
         if (!bloques && prev && prev.v !== a.v) { try { bloques = leerActual(a).b; } catch (e) {} }
         if (bloques) {
-          const doc = DocumentApp.openById(a.doc);
-          escribirBloques_(cuerpoDe_(doc, a.tab), bloques, null, a.v);
-          doc.saveAndClose();
+          const abierto = abrirPestana_(a.doc, a.tab);
+          escribirBloques_(abierto.cuerpo, bloques, null, a.v);
+          abierto.doc.saveAndClose();
           a.huella = huella_(bloques);
         }
       } else {
@@ -730,7 +755,11 @@ function sincronizarApuntes_(d) {
         }
       }
       a.escrito = Date.now();
-    } catch (e) { a.error = String(e && e.message || e); }
+    } catch (e) {
+      a.error = String(e && e.message || e);
+      // el celular lo vuelve a mandar (con su contenido) en la próxima sincronización
+      if (entrante[id]) a.t = prev ? prev.t : 0;
+    }
   });
 
   // Apuntes eliminados
@@ -767,6 +796,8 @@ function sincronizarApuntes_(d) {
             const leido = leerBloques_(cuerpoDe_(doc, a.tab));
             const tituloDocs = a.tab ? doc.getTab(a.tab).getTitle() : (leido.titulo || f.getName());
             const h = huella_(leido.b);
+            // una pestaña que aparece vacía casi siempre es un error de Docs: no se borra el apunte del celular
+            if (h !== a.huella && bloquesVacios_(leido.b) && a.huella && a.huella !== huella_([])) return;
             const cambioTitulo = tituloDocs && tituloDocs !== a.ti && tituloDocs !== 'Sin apuntes';
             if (h !== a.huella || cambioTitulo) {
               if (h !== a.huella) contenidos[id] = leido.b;
@@ -788,7 +819,10 @@ function sincronizarApuntes_(d) {
     const a = apuntes[id];
     if (a.borrado || contenidos[id] || !a.doc || entrante[id]) return;
     if ((conocidos[id] || 0) < a.t) {
-      try { contenidos[id] = leerActual(a).b; } catch (e) {}
+      try {
+        const b = leerActual(a).b;
+        if (!(bloquesVacios_(b) && a.huella && a.huella !== huella_([]))) contenidos[id] = b;
+      } catch (e) {}
     }
   });
 

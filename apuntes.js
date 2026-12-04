@@ -289,6 +289,11 @@ async function sincronizar() {
     for (const [id, b] of Object.entries(r.contenidos || {})) {
       const t = indice[id] ? indice[id].t : Date.now();
       if (pendientes[id] && abierto === id && editorSucio) continue;   // estás escribiendo: gana lo tuyo
+      // si llega vacío y aquí tiene contenido, se queda lo que tienes (nunca borrar por un error de Docs)
+      if (!textoPlano(b).trim() && !b.some(x => x.t === "c" || x.t === "q")) {
+        const loc = await dbLeer("apunte:" + id);
+        if (loc && loc.b && (textoPlano(loc.b).trim() || loc.b.some(x => x.t === "c" || x.t === "q"))) continue;
+      }
       await dbGuardar("apunte:" + id, { b, t });
       conocidos[id] = t;
       if (indice[id]) indice[id].res = textoPlano(b).slice(0, 160);
