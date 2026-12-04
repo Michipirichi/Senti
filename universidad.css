@@ -139,3 +139,18 @@ h2 { font-size: 1.1rem; margin: 0; }
 .lista-req .no { color: var(--r-mu); }
 .lista-req small { color: var(--r-mu); }
 .mini-btn { border: 0; background: var(--r-s1); color: var(--r-tx); border-radius: 8px; font: inherit; font-size: .72rem; font-weight: 700; padding: 2px 8px; margin-left: 6px; text-transform: none; letter-spacing: 0; }
+
+/* Historial como en la app de la U: una tarjeta por semestre de la malla */
+.sem-card { background: var(--r-s2); border-radius: 18px; padding: 4px 14px; margin-bottom: 12px; }
+.semc-tit { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; padding: 12px 0 10px; border-bottom: 1px solid var(--r-s1); }
+.semc-tit b { font-size: .98rem; }
+.semc-tit span { font-size: .82rem; color: var(--r-mu); font-weight: 600; white-space: nowrap; }
+.sem-fila { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: var(--r-tx); font: inherit; text-align: left; padding: 10px 0; border-bottom: 1px solid var(--r-s1); }
+.sem-fila:last-child { border-bottom: 0; }
+.sem-fila .tx { flex: 1; min-width: 0; }
+.sem-fila b { display: block; font-size: .9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sem-fila small { display: block; font-size: .78rem; color: var(--r-mu); margin-top: 1px; }
+.sem-fila .flecha { color: var(--r-mu); font-size: 1.2rem; }
+.nota-chip { flex: none; min-width: 52px; text-align: center; font-weight: 700; font-size: .98rem; border-radius: 999px; padding: 6px 10px; background: var(--u-ap); color: var(--u-ap-tx); }
+.nota-chip.mala { background: color-mix(in srgb, #f3a0ad 35%, var(--r-s2)); color: #93384f; }
+.nota-chip.vacia { background: var(--r-s1); color: var(--r-mu); }

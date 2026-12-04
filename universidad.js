@@ -243,8 +243,8 @@ document.querySelectorAll("#hr-estado button").forEach(b => b.addEventListener("
 $("hr-per").addEventListener("change", () => { Uni.guardar(hojaCod, { per: $("hr-per").value.trim() }); marcarPendiente(); });
 $("hr-nota").addEventListener("change", () => {
   const v = $("hr-nota").value.trim();
-  const n = num(v);
-  if (v && (n == null || n < 1 || n > 7)) { aviso("La nota debe ser entre 1,0 y 7,0"); return; }
+  const n = Uni.leerNota(v);
+  if (v && n == null) { aviso("La nota debe ser entre 1,0 y 7,0"); return; }
   const cambios = { nota: v ? String(n) : "" };
   const rec = Uni.registro(hojaCod);
   if (n != null && (!rec.estado || rec.estado === "cursando")) cambios.estado = n >= 3.95 ? "aprobado" : "reprobado";
@@ -267,6 +267,7 @@ $("hr-editar-req").addEventListener("click", () => {
 // ==========================================================
 //  NOTAS
 // ==========================================================
+const fmt2 = (x) => (Math.round(x * 100) / 100).toFixed(2).replace(".", ",").replace(/0$/, "");
 function chipEstado(c, rec) {
   if (c.fase === "sin-notas" && rec && rec.estado === "aprobado") return '<span class="estado-chip ok">Aprobado · falta la nota</span>';
   if (c.fase === "sin-notas" && rec && rec.estado === "reprobado") return '<span class="estado-chip alerta">Reprobado · falta la nota</span>';
@@ -302,19 +303,29 @@ function pintarNotas() {
   const colorDe = (k) => { const x = del.find(y => y.k === k); return x ? PALETA[x.r.c || 0] : "#cca1c9"; };
   $("lista-actual").innerHTML = [...claves].map(k => filaRamo(k, colorDe(k))).join("") ||
     '<p class="vacio">No tienes ramos este semestre. Agrégalos en Calendario › Horario (y elige su ramo de la malla), o márcalos «Cursando» en la Malla.</p>';
-  // historial por semestre
-  const hist = {};
+  // historial por semestre de la malla (Año 1 · Semestre 1, …), como en la app de la U
+  const grupos = {};
   Object.keys(Uni.todos).forEach(k => {
     if (claves.has(k)) return;
     const r = Uni.registro(k);
     if (!Object.keys(r).length || !(r.estado === "aprobado" || r.estado === "reprobado" || Uni.notaFinal(k) != null)) return;
-    (hist[r.per || ""] = hist[r.per || ""] || []).push(k);
+    const m = Uni.porCodigo[k], s = m ? m.s : 99;
+    (grupos[s] = grupos[s] || []).push(k);
   });
-  const pers = Object.keys(hist).sort((a, b) => (b || "0").localeCompare(a || "0"));
-  $("lista-historial").innerHTML = pers.map(per => {
-    const x = p.porPeriodo[per];
-    return `<p class="periodo-tit"><span>${per ? "Semestre " + esc(per) : "Sin semestre"}</span><span>${x ? "Promedio " + fmt(x.prom) : ""}</span></p>` +
-      hist[per].sort((a, b) => Uni.nombre(a).localeCompare(Uni.nombre(b), "es")).map(k => filaRamo(k, "#bfdccf")).join("");
+  const nombreGrupo = (s) => s == 99 ? "Otros ramos" : s == 12 ? "Ramos anuales" : "Año " + Math.ceil(s / 2) + " · Semestre " + (s % 2 ? 1 : 2);
+  const orden = (k) => { const i = Uni.MALLA.findIndex(r => r.c === k); return i < 0 ? 999 : i; };
+  $("lista-historial").innerHTML = Object.keys(grupos).map(Number).sort((a, b) => a - b).map(s => {
+    const ks = grupos[s].sort((a, b) => orden(a) - orden(b) || Uni.nombre(a).localeCompare(Uni.nombre(b), "es"));
+    const notas = ks.map(k => Uni.notaFinal(k)).filter(n => n != null);
+    const prom = notas.length ? notas.reduce((a, n) => a + n, 0) / notas.length : null;
+    return `<div class="sem-card"><p class="semc-tit"><b>${nombreGrupo(s)}</b><span>${prom != null ? "Promedio " + fmt2(prom) : ""}</span></p>` +
+      ks.map(k => {
+        const f = Uni.notaFinal(k), r = Uni.registro(k);
+        const rep = r.estado === "reprobado" || (f != null && f < 3.95);
+        const est = rep ? "Reprobada" : f == null ? "Aprobada · falta la nota" : "Aprobada";
+        return `<button class="sem-fila" data-k="${esc(k)}"><span class="tx"><b>${Uni.porCodigo[k] ? esc(k) + " " : ""}${esc(Uni.nombre(k))}</b><small>${est}</small></span>` +
+          `<span class="flecha">›</span><span class="nota-chip${rep ? " mala" : ""}${f == null ? " vacia" : ""}">${f != null ? fmt(f) : "—"}</span></button>`;
+      }).join("") + "</div>";
   }).join("") || '<p class="vacio">Aquí van quedando tus ramos aprobados con su nota.</p>';
   document.querySelectorAll("#v-notas [data-k]").forEach(b => b.addEventListener("click", () => { location.hash = "ramo=" + encodeURIComponent(b.dataset.k); }));
 }
@@ -345,8 +356,8 @@ function pintarRamo() {
       cambiarEval(ev.id, { p: v ? n : "" });
     });
     d.querySelector(".ev-nota").addEventListener("change", (e) => {
-      const v = e.target.value.trim(), n = num(v);
-      if (v && (n == null || n < 1 || n > 7)) { aviso("La nota debe ser entre 1,0 y 7,0"); pintarRamo(); return; }
+      const v = e.target.value.trim(), n = Uni.leerNota(v);
+      if (v && n == null) { aviso("La nota debe ser entre 1,0 y 7,0"); pintarRamo(); return; }
       cambiarEval(ev.id, { nota: v ? String(n) : "" });
     });
     d.querySelector(".quitar").addEventListener("click", () => {
@@ -420,13 +431,13 @@ $("ex-pct").addEventListener("change", () => {
   Uni.guardar(ramoAbierto, { ex: n }); marcarPendiente(); pintarRamo();
 });
 $("ex-nota").addEventListener("change", () => {
-  const v = $("ex-nota").value.trim(), n = num(v);
-  if (v && (n == null || n < 1 || n > 7)) { aviso("La nota debe ser entre 1,0 y 7,0"); pintarRamo(); return; }
+  const v = $("ex-nota").value.trim(), n = Uni.leerNota(v);
+  if (v && n == null) { aviso("La nota debe ser entre 1,0 y 7,0"); pintarRamo(); return; }
   Uni.guardar(ramoAbierto, { exN: v ? String(n) : "" }); marcarPendiente(); pintarRamo();
 });
 $("nota-manual").addEventListener("change", () => {
-  const v = $("nota-manual").value.trim(), n = num(v);
-  if (v && (n == null || n < 1 || n > 7)) { aviso("La nota debe ser entre 1,0 y 7,0"); pintarRamo(); return; }
+  const v = $("nota-manual").value.trim(), n = Uni.leerNota(v);
+  if (v && n == null) { aviso("La nota debe ser entre 1,0 y 7,0"); pintarRamo(); return; }
   const r = Uni.registro(ramoAbierto);
   const cambios = { nota: v ? String(n) : "" };
   if (n != null && (!r.estado || r.estado === "cursando")) cambios.estado = n >= 3.95 ? "aprobado" : "reprobado";

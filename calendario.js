@@ -606,11 +606,11 @@ function abrirEvento(e, enfocarNota, sinReiniciar) {
 function errorEvento(t) { $("he-error").textContent = t; $("he-error").hidden = false; }
 
 function leerNota() {
-  const s = $("he-nota").value.trim().replace(",", ".");
+  const s = $("he-nota").value.trim();
   if (!s || $("he-fila-nota").hidden) return { ok: true, v: "" };
-  const n = Number(s);
-  if (!isFinite(n) || n < 1 || n > 7) return { ok: false };
-  return { ok: true, v: String(Math.round(n * 10) / 10) };
+  const n = Uni.leerNota(s);   // 66, 6,6 y 6.6 valen lo mismo
+  if (n == null) return { ok: false };
+  return { ok: true, v: String(n) };
 }
 
 $("he-cancelar").addEventListener("click", cerrarHoja);

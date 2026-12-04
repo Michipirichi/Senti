@@ -122,6 +122,16 @@ const Uni = (() => {
   const subir1 = (x) => Math.ceil(x * 10 - 1e-9) / 10;
   const MINIMA = 3.95;   // 3,95 se redondea a 4,0
   const fmt = (x) => (x == null || isNaN(x) ? "—" : (Math.round(x * 10) / 10).toFixed(1).replace(".", ","));
+  // lee una nota escrita como 66, 6,6 o 6.6 (siempre 6,6). Devuelve null si no es una nota entre 1,0 y 7,0
+  function leerNota(v) {
+    const t = String(v == null ? "" : v).trim().replace(",", ".");
+    if (!t) return null;
+    let n = Number(t);
+    if (!isFinite(n)) return null;
+    if (!t.includes(".") && n >= 10 && n <= 70) n = n / 10;
+    if (n < 1 || n > 7) return null;
+    return Math.round(n * 10) / 10;
+  }
   const numero = (v) => { if (v === "" || v == null) return null; const n = Number(String(v).replace(",", ".")); return isFinite(n) ? n : null; };
 
   // Estado de las notas de un ramo: promedio actual, si te eximes y qué nota te falta
@@ -274,7 +284,7 @@ const Uni = (() => {
   }
 
   return {
-    MALLA, porCodigo, registro, guardar, sincronizar, programarSync, get todos() { return reg; },
+    MALLA, porCodigo, leerNota, registro, guardar, sincronizar, programarSync, get todos() { return reg; },
     calcular, notaFinal, requisitos, aprobado, estadoMalla, abre, periodoActual, promedios, avanceMalla,
     ramosDelHorario, claveRamo, nombre, vincularEvento, desvincularEvento, notaDeEvento, fmt, numero, r1
   };
