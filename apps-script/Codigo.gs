@@ -18,7 +18,7 @@
  *  - Lista tus libros (PDF y EPUB) de "Mi Diario/Libros" y se los pasa a la app.
  */
 
-const VERSION_API = 15;
+const VERSION_API = 16;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -479,7 +479,8 @@ function comentarioDrive_(metodo, docId, comId, cuerpo) {
  *      - "docs":     un Doc por apunte, con el título del apunte arriba (estilo Título)
  *    Los apuntes sin carpeta van como Docs separados.
  *    Formatos que se conservan: títulos, listas, negrita, cursiva, 6 colores de letra y 3 tamaños.
- *    Las marcas de minuto del video quedan como enlaces a YouTube en ese segundo.
+ *    Las marcas de minuto del video quedan como enlaces a YouTube en ese segundo,
+ *    y las marcas de página de un libro, como enlaces a su archivo en Drive.
  *  (Calendario: ver sección 10. Ramos, horario y semestre: pestañas Ramos y Horario.)
  *    Las citas quedan como «Referencia (Versión): “texto”»: la referencia rosada, en cursiva y enlazada a BibleGateway.
  *    Las pestañas usan el servicio avanzado "Google Docs API" (hay que activarlo una vez).
@@ -889,7 +890,9 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
       if (col) tx.setForegroundColor(pos, fin, COLORES_TEXTO_[col]);
       if (!esTitulo && fl.indexOf('s') >= 0) tx.setFontSize(pos, fin, TAMANOS_.s);
       if (!esTitulo && fl.indexOf('g') >= 0) tx.setFontSize(pos, fin, TAMANOS_.g);
-      if (fl.indexOf('t') >= 0 && video) tx.setLinkUrl(pos, fin, enlaceMinuto_(video, idVideo, segundos_(x)));   // marca de minuto
+      if (fl.indexOf('t') >= 0 && video) tx.setLinkUrl(pos, fin, /^libro:/.test(video)
+        ? 'https://drive.google.com/file/d/' + encodeURIComponent(video.slice(6)) + '/view#t=' + encodeURIComponent(x)   // marca de página del libro
+        : enlaceMinuto_(video, idVideo, segundos_(x)));   // marca de minuto
       pos = fin + 1;
     });
   });
@@ -1011,7 +1014,8 @@ function leerBloques_(cuerpo, cualquierColor) {
         if (fin <= ini) return;
         const col = String(tx.getForegroundColor(ini) || '').toLowerCase();
         const enlace = String(tx.getLinkUrl(ini) || '');
-        const esMinuto = /(youtu|facebook\.com|fb\.watch|drive\.google)/.test(enlace) && /[?&#]t=\d+/.test(enlace);
+        const esMinuto = (/(youtu|facebook\.com|fb\.watch|drive\.google)/.test(enlace) && /[?&#]t=\d+/.test(enlace)) ||
+          /drive\.google\.com\/file\/d\/[^#]+\/view#t=/.test(enlace);   // minuto del video o página del libro
         const tam = t !== 'p' && t !== 'ul' && t !== 'ol' ? null : tx.getFontSize(ini);
         const fl = esMinuto ? 't' : (tx.isBold(ini) ? 'b' : '') + (tx.isItalic(ini) ? 'i' : '') + letraColor_(col, cualquierColor) +
           (tam && tam <= 9.5 ? 's' : tam && tam >= 13 ? 'g' : '');

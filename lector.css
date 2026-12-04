@@ -102,3 +102,11 @@ mark.sb { background: color-mix(in srgb, var(--sb) 55%, transparent); color: inh
 .ap-lista { display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; margin-bottom: 8px; }
 .ap-lista button { border: 0; border-radius: 12px; background: var(--r-bg); color: var(--r-tx); text-align: left; padding: 10px 12px; font: inherit; font-weight: 700; }
 .ap-lista small { display: block; font-weight: 500; color: var(--r-mu); font-size: .78rem; }
+
+/* Dentro de un apunte: barra más compacta y sin botones que sacan del apunte */
+.embebido .lector-barra { padding-top: 6px; padding-bottom: 6px; }
+.embebido .lector-barra a[href="libros.html"], .embebido #btn-sb, .embebido #btn-apuntes { display: none; }
+.embebido .lector-titulo { visibility: hidden; }
+.embebido .lector-barra .ib { width: 34px; height: 34px; }
+.embebido .cargando { padding-top: 30%; }
+.embebido .epub { padding-left: 16px; padding-right: 16px; }

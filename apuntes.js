@@ -808,6 +808,7 @@ async function cerrarEditor() {
   const id = abierto;
   abierto = null;
   quitarReproductor();
+  pintarLibro(null);
   const a = indice[id];
   // un apunte sin título y sin texto no se guarda
   if (a && !a.ti && !a.res && !a.doc) { delete indice[id]; delete pendientes[id]; guardarTodo(); }
@@ -890,9 +891,10 @@ function quitarReproductor() {
   $("video-marco").innerHTML = '<div id="reproductor"></div>';
 }
 async function pintarVideo(a) {
-  const url = (a && a.v) || "";
+  pintarLibro(a);
+  const url = (a && a.v && !esLibro(a.v)) ? a.v : "";
   const tipo = tipoVideo(url);
-  $("btn-agregar-video").hidden = !!url;
+  $("btn-agregar-video").hidden = !!(a && a.v);
   $("ed-video").hidden = !url;
   document.querySelector('[data-cmd="minuto"]').hidden = !(tipo === "youtube" || tipo === "facebook" || tipo === "drive");
   if (!url) { quitarReproductor(); return; }
@@ -955,6 +957,7 @@ $("ed-texto").addEventListener("click", (e) => {
   const m = e.target.closest(".min");
   if (!m) return;
   e.preventDefault();
+  if (abierto && indice[abierto] && esLibro(indice[abierto].v)) { irAMarcaLibro(m.textContent.trim()); return; }
   const seg = aSegundos(m.textContent.trim());
   if (!reproductor) { aviso("Este apunte no tiene un video"); return; }
   if (!reproductor.ir) {
@@ -1001,6 +1004,101 @@ function insertarMinuto() {
   sel.removeAllRanges();
   sel.addRange(despues);
   ed.focus();
+}
+
+// ---------- Libro del apunte (pantalla dividida) ----------
+const esLibro = (v) => /^libro:/.test(v || "");
+const idDeLibro = (v) => (esLibro(v) ? v.slice(6) : "");
+let libroActual = null;
+let altoLibro = Number(localStorage.getItem("miDiario.apuntes.altoLibro")) || Math.round(innerHeight * 0.42);
+const marcoLibro = () => $("libro-marco").querySelector("iframe");
+const apiLector = () => { try { const f = marcoLibro(); return f && f.contentWindow && f.contentWindow.LectorAPI; } catch (e) { return null; } };
+
+function ajustarSticky() {
+  const sec = $("ed-libro");
+  $("v-editor").style.setProperty("--alto-libro", (sec.hidden ? 0 : sec.offsetHeight) + "px");
+}
+function pintarLibro(a) {
+  const id = idDeLibro(a && a.v);
+  $("ed-libro").hidden = !id;
+  document.querySelector('[data-cmd="marca"]').hidden = !id;
+  if (!id) { if (libroActual) { $("libro-marco").innerHTML = ""; libroActual = null; } ajustarSticky(); return; }
+  const l = Libros.datos.libros.find(x => x.id === id);
+  $("libro-nombre").textContent = l ? l.n : "Libro";
+  $("libro-cuerpo").hidden = $("libro-plegar").getAttribute("aria-expanded") === "false";
+  $("libro-marco").style.height = altoLibro + "px";
+  if (libroActual !== id) {
+    libroActual = id;
+    if (Libros.estaDescargado(id)) {
+      $("libro-marco").innerHTML = `<iframe src="lector.html?id=${encodeURIComponent(id)}&embebido=1" title="Libro"></iframe>`;
+    } else {
+      $("libro-marco").innerHTML = '<div class="libro-falta"><p>Este libro no está en el celular.</p><button>Descargar</button></div>';
+      const b = $("libro-marco").querySelector("button");
+      b.addEventListener("click", async () => {
+        if (!Nube.activa() || !navigator.onLine) { aviso("Para descargarlo necesitas internet"); return; }
+        try {
+          if (!Libros.datos.libros.length) await Libros.sincronizar();
+          await Libros.descargar(id, (av) => { b.textContent = "Descargando… " + Math.round(av * 100) + "%"; });
+          libroActual = null;
+          pintarLibro(indice[abierto]);
+        } catch (e) { b.textContent = "Descargar"; aviso(e.message); }
+      });
+    }
+  }
+  requestAnimationFrame(ajustarSticky);
+}
+$("libro-plegar").addEventListener("click", () => {
+  const ab = $("libro-plegar").getAttribute("aria-expanded") !== "false";
+  $("libro-plegar").setAttribute("aria-expanded", String(!ab));
+  $("libro-cuerpo").hidden = ab;
+  ajustarSticky();
+});
+// arrastrar la rayita cambia cuánto espacio ocupa el libro
+(() => {
+  let y0 = null, h0 = 0;
+  const asa = $("libro-asa");
+  asa.addEventListener("pointerdown", (e) => { y0 = e.clientY; h0 = $("libro-marco").offsetHeight; asa.setPointerCapture(e.pointerId); $("libro-marco").classList.add("arrastrando"); });
+  asa.addEventListener("pointermove", (e) => {
+    if (y0 == null) return;
+    altoLibro = Math.round(Math.max(140, Math.min(innerHeight * 0.75, h0 + e.clientY - y0)));
+    $("libro-marco").style.height = altoLibro + "px";
+    ajustarSticky();
+  });
+  const soltar = () => { if (y0 == null) return; y0 = null; $("libro-marco").classList.remove("arrastrando"); try { localStorage.setItem("miDiario.apuntes.altoLibro", String(altoLibro)); } catch (e) {} };
+  asa.addEventListener("pointerup", soltar);
+  asa.addEventListener("pointercancel", soltar);
+})();
+function insertarChip(txt) {
+  const ed = $("ed-texto");
+  const sel = getSelection();
+  let r = sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0) : null;
+  if (!r) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
+  r.deleteContents();
+  const chip = document.createElement("span");
+  chip.className = "min";
+  chip.contentEditable = "false";
+  chip.textContent = txt;
+  const espacio = document.createTextNode("\u00a0");
+  r.insertNode(espacio);
+  r.insertNode(chip);
+  const despues = document.createRange();
+  despues.setStart(espacio, 1);
+  despues.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(despues);
+  ed.focus();
+}
+function insertarMarcaLibro() {
+  const api = apiLector();
+  const txt = api && api.marca();
+  if (!txt) { aviso(marcoLibro() ? "El libro todavía está cargando" : "Primero descarga el libro"); return; }
+  insertarChip(txt);
+}
+function irAMarcaLibro(txt) {
+  const api = apiLector();
+  if (!api) { aviso(marcoLibro() ? "El libro todavía está cargando" : "Primero descarga el libro"); return; }
+  if ($("libro-cuerpo").hidden) $("libro-plegar").click();
+  api.ir(txt);
 }
 
 // ---------- Citas bíblicas colapsables ----------
@@ -1179,6 +1277,7 @@ function comando(cmd) {
   $("ed-texto").focus();
   tomarFoto();
   if (cmd === "cita") { abrirHojaCita(); return; }
+  if (cmd === "marca") { insertarMarcaLibro(); editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 700); tomarFoto(); return; }
   if (cmd === "minuto") { insertarMinuto(); editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 700); tomarFoto(); return; }
   if (cmd === "formato") { abrirMenuFormato(); return; }
   if (cmd === "titulo") {
@@ -1350,7 +1449,16 @@ function actualizarHojaApunte() {
     if (c.tipo === "carpeta") hijosDe(id).forEach(([id2, s]) => opt(id2, "    ▸ " + s.n));
   });
   sel.value = a.ca || "";
-  if (document.activeElement !== $("ha-video")) $("ha-video").value = a.v || "";
+  if (document.activeElement !== $("ha-video")) $("ha-video").value = esLibro(a.v) ? "" : (a.v || "");
+  const sl = $("ha-libro");
+  sl.innerHTML = "";
+  const opL = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sl.appendChild(o); };
+  opL("", "Ninguno");
+  Libros.datos.libros.slice().sort((x, y) => x.n.localeCompare(y.n, "es")).forEach(l => opL(l.id, l.n));
+  const actualL = idDeLibro(a.v);
+  if (actualL && !Libros.datos.libros.find(l => l.id === actualL)) opL(actualL, "(libro que ya no está)");
+  sl.value = actualL;
+  if (!Libros.datos.libros.length && Nube.activa()) Libros.sincronizar().then(() => { if (!$("hoja-apunte").hidden) actualizarHojaApunte(); }).catch(() => {});
   const doc = $("ha-doc");
   doc.hidden = !a.doc;
   if (a.doc) doc.href = `https://docs.google.com/document/d/${a.doc}/edit` + (a.tab ? `?tab=${encodeURIComponent(a.tab)}` : "");
@@ -1366,9 +1474,22 @@ $("ha-video").addEventListener("change", () => {
   a.t = ahoraT(a);
   guardarTodo();
   programarSync(800);
+  $("ha-libro").value = "";
   pintarVideo(a);
   if (v) aviso({ youtube: "Video agregado", facebook: "Video de Facebook agregado", drive: "Video de Drive agregado (el minuto se escribe a mano)" }[tipoVideo(v)]
     || "Link guardado (este sitio no se puede reproducir aquí)");
+});
+$("ha-libro").addEventListener("change", () => {
+  const a = indice[abierto];
+  if (!a) return;
+  const id = $("ha-libro").value;
+  a.v = id ? "libro:" + id : "";
+  a.t = ahoraT(a);
+  guardarTodo();
+  programarSync(800);
+  $("ha-video").value = "";
+  pintarVideo(a);
+  if (id) aviso(Libros.estaDescargado(id) ? "Libro agregado arriba del apunte" : "Libro agregado (descárgalo para verlo aquí)");
 });
 $("ha-carpeta").addEventListener("change", () => {
   const a = indice[abierto];

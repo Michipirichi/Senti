@@ -1,6 +1,9 @@
 // ===== Mi Diario — Lector de libros (PDF y EPUB) =====
 const $ = (id) => document.getElementById(id);
 const idLibro = new URLSearchParams(location.search).get("id") || "";
+// dentro de un apunte (pantalla dividida) el lector va sin botón de volver
+const embebido = new URLSearchParams(location.search).has("embebido");
+if (embebido) document.documentElement.classList.add("embebido");
 let libro = null, tipo = "", total = 0;   // total = páginas (PDF) o capítulos (EPUB)
 
 let tAviso;
@@ -42,7 +45,7 @@ function alternarInmersivo(e) {
 
 // ---------- Hojas ----------
 function abrirHoja(id) { $("velo").hidden = false; $(id).hidden = false; }
-function cerrarHojas() { $("velo").hidden = true; ["hoja-indice", "hoja-ajustes", "hoja-sb", "hoja-apunte"].forEach(h => { if ($(h)) $(h).hidden = true; }); }
+function cerrarHojas() { $("velo").hidden = true; ["hoja-indice", "hoja-ajustes", "hoja-sb", "hoja-apunte", "hoja-apuntes-libro"].forEach(h => { if ($(h)) $(h).hidden = true; }); }
 $("velo").addEventListener("click", cerrarHojas);
 $("aj-listo").addEventListener("click", cerrarHojas);
 $("btn-ajustes").addEventListener("click", () => {
@@ -373,6 +376,74 @@ $("btn-indice").addEventListener("click", () => {
   const a = $("lista-indice").querySelector(".activo");
   if (a) a.scrollIntoView({ block: "center" });
 });
+
+// ==========================================================
+//  PARA LOS APUNTES: marcas de página y saltar a ellas
+// ==========================================================
+window.LectorAPI = {
+  // texto de la marca del lugar actual: «p. 45» (PDF) o «Cap. 3 · 40%» (EPUB)
+  marca() {
+    if (tipo === "pdf") return pdf ? "p. " + pdfActual : null;
+    if (tipo === "epub") return ep ? "Cap. " + (cap + 1) + " · " + Math.round(ultimoAv * 100) + "%" : null;
+    return null;
+  },
+  ir(txt) {
+    txt = String(txt || "");
+    const p = txt.match(/^p\.?\s*(\d+)/i);
+    if (p && tipo === "pdf") { irAPagina(Number(p[1])); return true; }
+    const c = txt.match(/Cap\.?\s*(\d+)(?:\s*·\s*(\d+)\s*%)?/i);
+    if (c && tipo === "epub" && ep) {
+      const i = Math.max(0, Math.min(total - 1, Number(c[1]) - 1));
+      let f = 0;
+      if (c[2] != null) {
+        // el porcentaje es del libro entero: se convierte en la posición dentro del capítulo
+        const todo = largos.reduce((x, y) => x + y, 0), antes = largos.slice(0, i).reduce((x, y) => x + y, 0);
+        f = Math.max(0, Math.min(1, (Number(c[2]) / 100 * todo - antes) / largos[i]));
+      }
+      if (i !== cap) mostrarCapitulo(i, f); else irAFraccion(f);
+      return true;
+    }
+    return false;
+  }
+};
+
+// ==========================================================
+//  APUNTES DE ESTE LIBRO
+// ==========================================================
+async function pintarApuntesDelLibro() {
+  let indice = {}, carpetas = {};
+  try { indice = JSON.parse(localStorage.getItem("miDiario.apuntes.indice")) || {}; } catch (e) {}
+  try { carpetas = JSON.parse(localStorage.getItem("miDiario.apuntes.carpetas")) || {}; } catch (e) {}
+  const filas = [];
+  for (const [id, a] of Object.entries(indice)) {
+    if (!a || a.borrado) continue;
+    const arriba = a.v === "libro:" + idLibro;
+    let marcas = 0, citas = 0;
+    const c = await Libros.dbLeer("apunte:" + id).catch(() => null);
+    (c && c.b || []).forEach(b => {
+      if (b.t === "q" && b.id === idLibro) citas++;
+      if (arriba) (b.r || []).forEach(r => { if ((r[1] || "").includes("t")) marcas++; });
+    });
+    if (!arriba && !citas) continue;
+    const det = [];
+    if (arriba) det.push("Libro arriba" + (marcas ? " · " + marcas + (marcas === 1 ? " marca" : " marcas") + " de página" : ""));
+    if (citas) det.push(citas + (citas === 1 ? " cita" : " citas") + " de este libro");
+    const ca = carpetas[a.ca];
+    filas.push({ id, ti: a.ti || "Sin título", det: det.join(" · "), ca: ca && !ca.borrado ? ca.n : "", t: a.t || 0 });
+  }
+  filas.sort((x, y) => y.t - x.t);
+  const cont = $("lista-apuntes-libro");
+  cont.innerHTML = filas.length ? "" : '<p class="sb-lugar">Todavía no hay apuntes de este libro. Para tener el libro arriba de un apunte, en el apunte toca «Más opciones» y elige el libro.</p>';
+  filas.forEach(f => {
+    const b = document.createElement("button");
+    b.innerHTML = "<span></span><small></small>";
+    b.querySelector("span").textContent = f.ti;
+    b.querySelector("small").textContent = (f.ca ? f.ca + " · " : "") + f.det;
+    b.addEventListener("click", async () => { forzarRegistro(); await guardarYa(); location.href = "apuntes.html#" + new URLSearchParams({ a: f.id }); });
+    cont.appendChild(b);
+  });
+}
+$("btn-apuntes").addEventListener("click", async () => { await pintarApuntesDelLibro(); abrirHoja("hoja-apuntes-libro"); });
 
 // ==========================================================
 //  INICIO

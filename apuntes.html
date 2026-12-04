@@ -62,8 +62,19 @@
     <p id="ed-ruta" class="ed-ruta"></p>
     <input id="ed-titulo" class="ed-titulo" type="text" maxlength="120" placeholder="Título del apunte">
     <button id="btn-agregar-video" class="btn-video" hidden>
-      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Agregar video
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Agregar video o libro
     </button>
+    <section id="ed-libro" class="ed-libro" hidden>
+      <div class="video-cab">
+        <button id="libro-plegar" class="video-plegar" aria-expanded="true">
+          <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span id="libro-nombre">Libro</span>
+        </button>
+      </div>
+      <div id="libro-cuerpo">
+        <div id="libro-marco" class="libro-marco"></div>
+        <div id="libro-asa" class="libro-asa" role="separator" aria-label="Arrastra para cambiar el tamaño"><i></i></div>
+      </div>
+    </section>
     <section id="ed-video" class="ed-video" hidden>
       <div class="video-cab">
         <button id="video-plegar" class="video-plegar" aria-expanded="true">
@@ -91,6 +102,9 @@
       </button>
       <button data-cmd="cita" aria-label="Cita bíblica" class="b-cita">
         <svg viewBox="0 0 24 24"><path d="M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8.5 9.5h7M8.5 13h5"/></svg>
+      </button>
+      <button data-cmd="marca" aria-label="Marcar la página del libro" class="b-minuto" hidden>
+        <svg viewBox="0 0 24 24"><path d="M7 3h10v18l-5-4-5 4z"/></svg>
       </button>
       <button data-cmd="minuto" aria-label="Marcar el minuto del video" class="b-minuto" hidden>
         <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
@@ -154,6 +168,9 @@
     <label class="etq">Video (YouTube, Facebook o Drive)
       <input id="ha-video" class="campo-texto" type="url" inputmode="url" placeholder="https://youtu.be/…">
     </label>
+    <label class="etq">O un libro de tu biblioteca
+      <select id="ha-libro" class="campo-texto"></select>
+    </label>
     <a id="ha-doc" class="enlace-doc" target="_blank" rel="noopener" hidden>Abrir en Google Docs ›</a>
     <div class="acciones">
       <button id="ha-borrar" class="peligro">Eliminar</button>
@@ -208,6 +225,7 @@
   <script src="config.js"></script>
   <script src="nube.js"></script>
   <script src="refs.js"></script>
+  <script src="libros-comun.js"></script>
   <script src="apuntes.js"></script>
 </body>
 </html>
