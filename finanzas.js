@@ -62,6 +62,8 @@ const cats = (tipo) => Object.entries(config).filter(([k, c]) => k.startsWith("c
   .map(([k, c]) => Object.assign({ id: k.slice(4) }, c));
 const cat = (id) => { const c = config["cat:" + id]; return c && !c.borrado ? Object.assign({ id }, c) : null; };
 const fijos = () => Object.entries(config).filter(([k, f]) => k.startsWith("fijo:") && f && !f.borrado).map(([k, f]) => Object.assign({ id: k.slice(5) }, f));
+const deudas = () => Object.entries(config).filter(([k, d]) => k.startsWith("deuda:") && d && !d.borrado).map(([k, d]) => Object.assign({ id: k.slice(6) }, d));
+const pagosDeuda = (id) => vivos().filter(([, m]) => m.deuda === id && m.tipo === "gasto").map(([, m]) => m);
 const metas = () => Object.entries(config).filter(([k, m]) => k.startsWith("meta:") && m && !m.borrado).map(([k, m]) => Object.assign({ id: k.slice(5) }, m));
 
 // ---------- Gastos e ingresos fijos: se crean solos este mes (y el anterior, si faltó) ----------
@@ -119,6 +121,34 @@ function resumenMes(mes) {
   return r;
 }
 
+// Diezmo y ahorro pendientes, acumulados entre meses (lo dado paga primero los meses más antiguos)
+function pendientesDA() {
+  const porMes = {}, dado = { diezmo: 0, ahorro: 0 };
+  vivos().forEach(([, m]) => {
+    const p = reparto(m);
+    if (p) { const x = porMes[mesDe(m.f)] = porMes[mesDe(m.f)] || { diezmo: 0, ahorro: 0 }; x.diezmo += p.diezmo; x.ahorro += p.ahorro; }
+    if (m.tipo === "gasto" && m.cat === "diezmo") dado.diezmo += m.monto;
+    if (m.tipo === "transf" && m.cuenta === "banco" && m.hacia === "alcancia") dado.ahorro += m.monto;
+  });
+  const out = {};
+  ["diezmo", "ahorro"].forEach(k => {
+    let resto = dado[k], falta = 0;
+    const meses = [];
+    Object.keys(porMes).sort().forEach(mes => {
+      const debe = porMes[mes][k], cubre = Math.min(resto, debe);
+      resto -= cubre;
+      if (debe - cubre > 0) { falta += debe - cubre; meses.push(mes); }
+    });
+    out[k] = { falta, meses };
+  });
+  return out;
+}
+const nombreMeses = (ms) => {
+  const n = ms.map(m => MESES[+m.slice(5, 7) - 1] + (+m.slice(0, 4) !== new Date().getFullYear() ? " " + m.slice(0, 4) : ""));
+  return n.length > 1 ? n.slice(0, -1).join(", ") + " y " + n[n.length - 1] : n[0] || "";
+};
+const fechaCorta = (f) => { const d = new Date(f + "T12:00:00"); return ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()] + " " + d.getDate() + " " + MESES[d.getMonth()].slice(0, 3); };
+
 // ==========================================================
 //  PINTAR
 // ==========================================================
@@ -131,6 +161,44 @@ function moverMes(n) {
 $("mes-ant").addEventListener("click", () => moverMes(-1));
 $("mes-sig").addEventListener("click", () => moverMes(1));
 $("mes-tit").addEventListener("click", () => { mesSel = hoyIso().slice(0, 7); pintar(); });
+
+function pintarPorPagar(s) {
+  const pd = pendientesDA(), hoy = hoyIso();
+  const filas = [];
+  let total = 0;
+  if (pd.diezmo.falta > 0) { total += pd.diezmo.falta; filas.push({ tipo: "diezmo", t: "🙏 Diezmo", sub: "De " + nombreMeses(pd.diezmo.meses), monto: pd.diezmo.falta }); }
+  if (pd.ahorro.falta > 0) { total += pd.ahorro.falta; filas.push({ tipo: "ahorro", t: "🐷 Ahorro", sub: "Pasar a la alcancía · de " + nombreMeses(pd.ahorro.meses), monto: pd.ahorro.falta }); }
+  deudas().sort((a, b) => (a.f || "9999").localeCompare(b.f || "9999")).forEach(d => {
+    const pagos = pagosDeuda(d.id), pagado = pagos.reduce((a, m) => a + m.monto, 0), falta = d.monto - pagado;
+    if (falta <= 0) {
+      const ultimo = pagos.map(m => m.f).sort().pop() || hoy;
+      const dias = (new Date(hoy) - new Date(ultimo)) / 864e5;
+      if (dias <= 7) filas.push({ tipo: "deuda", id: d.id, t: d.n, sub: "Pagado el " + fechaCorta(ultimo), monto: d.monto, hecho: true });
+      return;
+    }
+    total += falta;
+    let sub = pagado ? "Abonaste " + plata(pagado) + " de " + plata(d.monto) : "";
+    let venc = false;
+    if (d.f) { venc = d.f < hoy; sub = (venc ? "Venció el " : d.f === hoy ? "Vence hoy" : "Vence el ") + (d.f === hoy ? "" : fechaCorta(d.f)) + (sub ? " · " + sub : ""); if (d.f === hoy) venc = true; }
+    filas.push({ tipo: "deuda", id: d.id, t: d.n, sub, monto: falta, venc });
+  });
+  const cont = $("pp-lista");
+  cont.innerHTML = "";
+  filas.forEach(f => {
+    const el = document.createElement("div");
+    el.className = "pp" + (f.hecho ? " hecho" : "");
+    el.innerHTML = `<button class="ck${f.hecho ? " on" : ""}" aria-label="${f.hecho ? "Pagado" : "Marcar como pagado"}">${f.hecho ? "✓" : ""}</button><button class="tx"><b></b><small${f.venc ? ' class="venc"' : ""}></small></button><span class="m">${plata(f.monto)}</span>`;
+    el.querySelector("b").textContent = f.t;
+    el.querySelector("small").textContent = f.sub;
+    if (!f.sub) el.querySelector("small").remove();
+    el.querySelector(".ck").addEventListener("click", () => { if (!f.hecho) pagar(f); });
+    el.querySelector(".tx").addEventListener("click", () => { if (f.tipo === "deuda") abrirDeuda(f.id); else pagar(f); });
+    cont.appendChild(el);
+  });
+  if (!filas.length) cont.innerHTML = '<p class="vacio-mini">Nada pendiente. Si alguien paga algo por ti, anótalo aquí con «+ Agregar».</p>';
+  $("s-despues").hidden = !total;
+  $("s-despues").textContent = "Después de pagar lo pendiente: " + plata(s.banco - total);
+}
 
 function pintar() {
   const [y, mm] = mesSel.split("-").map(Number);
@@ -146,13 +214,7 @@ function pintar() {
   $("m-sal").className = r.ing - r.gas >= 0 ? "verde" : "";
   $("m-alcancia").hidden = !r.retiros;
   $("m-alcancia").textContent = "Sacaste " + plata(r.retiros) + " de la alcancía este mes.";
-  // por apartar
-  $("apartar").hidden = !r.diezmo && !r.ahorro && !r.diezmoDado && !r.ahorroDado;
-  const barra = (el, dado, total) => { $(el).style.width = (total ? Math.min(100, dado / total * 100) : dado ? 100 : 0) + "%"; };
-  $("ap-diezmo").textContent = plata(r.diezmoDado) + " de " + plata(r.diezmo) + (r.diezmoDado >= r.diezmo && r.diezmo ? " ✓" : "");
-  $("ap-ahorro").textContent = plata(r.ahorroDado) + " de " + plata(r.ahorro) + (r.ahorroDado >= r.ahorro && r.ahorro ? " ✓" : "");
-  barra("ap-diezmo-b", r.diezmoDado, r.diezmo);
-  barra("ap-ahorro-b", r.ahorroDado, r.ahorro);
+  pintarPorPagar(s);
   // gastos por categoría
   const lista = Object.entries(r.porCat).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...lista.map(x => x[1]), ...cats("gasto").map(c => c.tope || 0));
@@ -326,6 +388,7 @@ $("hm-guardar").addEventListener("click", () => {
     aviso("Ya no se repetirá cada mes");
   }
   if (fijoId) datos.fijo = fijoId;
+  if (prev && prev.deuda) datos.deuda = prev.deuda;
   if (!id) id = nuevoId("m");
   cambiarMov(id, datos);
   if (datos.cat) { ultimaCat[tipoSel] = datos.cat; guardarLS("miDiario.fin.ultimaCat", ultimaCat); }
@@ -339,13 +402,89 @@ $("hm-borrar").addEventListener("click", () => {
   aviso("Movimiento eliminado");
   cerrarHoja();
 });
-$("btn-dar-diezmo").addEventListener("click", () => {
-  const r = resumenMes(mesSel);
-  abrirMov(null, { tipo: "gasto", cat: "diezmo", monto: Math.max(0, r.diezmo - r.diezmoDado), desc: "Diezmo", f: mesSel === hoyIso().slice(0, 7) ? hoyIso() : mesSel + "-28" });
+// ---------- Por pagar ----------
+let pagoSel = null;
+function pagar(f) {
+  if (f.tipo === "diezmo") {
+    // el diezmo se paga siempre completo
+    if (!confirm("¿Diste el diezmo de " + plata(f.monto) + "?")) return;
+    cambiarMov(nuevoId("m"), { tipo: "gasto", monto: f.monto, desc: "Diezmo", cat: "diezmo", cuenta: "banco", hacia: "", f: hoyIso(), sinDA: false });
+    aviso("Diezmo anotado");
+    pintar();
+    return;
+  }
+  pagoSel = f;
+  $("hp-tit").textContent = f.tipo === "ahorro" ? "Pasar a la alcancía" : f.t;
+  $("hp-sub").textContent = "Te falta " + plata(f.monto) + ". Puedes abonar una parte.";
+  $("hp-monto").value = miles(f.monto);
+  $("hp-fecha").value = hoyIso();
+  $("hp-guardar").textContent = f.tipo === "ahorro" ? "Pasar" : "Pagar";
+  abrirHoja("hoja-pagar");
+}
+formatearMonto($("hp-monto"));
+$("hp-monto").addEventListener("input", () => {
+  const n = aNumero($("hp-monto").value);
+  if (pagoSel && pagoSel.tipo !== "ahorro") $("hp-guardar").textContent = n && n < pagoSel.monto ? "Abonar" : "Pagar";
 });
-$("btn-apartar").addEventListener("click", () => {
-  const r = resumenMes(mesSel);
-  abrirMov(null, { tipo: "transf", cuenta: "banco", hacia: "alcancia", monto: Math.max(0, r.ahorro - r.ahorroDado), desc: "", f: mesSel === hoyIso().slice(0, 7) ? hoyIso() : mesSel + "-28" });
+$("hp-cancelar").addEventListener("click", cerrarHoja);
+$("hp-guardar").addEventListener("click", () => {
+  const f = pagoSel, n = aNumero($("hp-monto").value), fecha = $("hp-fecha").value || hoyIso();
+  if (!f || !n) { aviso("Escribe el monto"); return; }
+  if (f.tipo === "ahorro") {
+    cambiarMov(nuevoId("m"), { tipo: "transf", monto: n, desc: "", cat: "", cuenta: "banco", hacia: "alcancia", f: fecha, sinDA: false });
+    aviso("Pasaste " + plata(n) + " a la alcancía");
+  } else {
+    const d = config["deuda:" + f.id];
+    cambiarMov(nuevoId("m"), { tipo: "gasto", monto: n, desc: d.n, cat: d.cat || "otros", cuenta: "banco", hacia: "", f: fecha, sinDA: false, deuda: f.id });
+    aviso(n < f.monto ? "Abono anotado" : "¡Pagado!");
+  }
+  cerrarHoja();
+});
+
+let deudaSel = null, catDeuda = "otros";
+function pintarCatsDeuda() {
+  const cont = $("hd-cats");
+  cont.innerHTML = "";
+  cats("gasto").filter(c => c.id !== "diezmo").forEach(c => {
+    const b = document.createElement("button");
+    b.textContent = c.e + " " + c.n;
+    b.className = c.id === catDeuda ? "activo" : "";
+    b.style.background = c.id === catDeuda ? `color-mix(in srgb, ${PALETA[c.c || 0]} 45%, var(--r-bg))` : "";
+    b.addEventListener("click", () => { catDeuda = c.id; pintarCatsDeuda(); });
+    cont.appendChild(b);
+  });
+}
+function abrirDeuda(id) {
+  deudaSel = id;
+  const d = id ? config["deuda:" + id] : {};
+  $("hd-tit").textContent = id ? "Por pagar" : "Nueva cuenta por pagar";
+  $("hd-n").value = d.n || "";
+  $("hd-monto").value = d.monto ? miles(d.monto) : "";
+  $("hd-fecha").value = d.f || "";
+  catDeuda = d.cat || "otros";
+  const pagos = id ? pagosDeuda(id) : [];
+  $("hd-abonos").hidden = !pagos.length;
+  $("hd-abonos").textContent = "Pagos: " + pagos.sort((a, b) => a.f.localeCompare(b.f)).map(m => plata(m.monto) + " el " + fechaCorta(m.f)).join(" · ") + ". Para corregir uno, búscalo en Movimientos.";
+  $("hd-borrar").style.visibility = id ? "visible" : "hidden";
+  pintarCatsDeuda();
+  abrirHoja("hoja-deuda");
+  if (!id) setTimeout(() => $("hd-n").focus(), 200);
+}
+formatearMonto($("hd-monto"));
+$("btn-deuda").addEventListener("click", () => abrirDeuda(null));
+$("hd-cancelar").addEventListener("click", cerrarHoja);
+$("hd-guardar").addEventListener("click", () => {
+  const n = $("hd-n").value.trim(), monto = aNumero($("hd-monto").value);
+  if (!n) { aviso("Escribe qué es"); return; }
+  if (!monto) { aviso("Escribe el monto"); return; }
+  const prev = deudaSel ? config["deuda:" + deudaSel] : {};
+  cambiarConfig("deuda:" + (deudaSel || nuevoId("d")), { n, monto, cat: catDeuda, f: $("hd-fecha").value || "", desde: prev.desde || hoyIso() });
+  cerrarHoja();
+});
+$("hd-borrar").addEventListener("click", () => {
+  if (!deudaSel || !confirm("¿Eliminar esta cuenta por pagar? Los pagos que ya anotaste se mantienen en Movimientos.")) return;
+  cambiarConfig("deuda:" + deudaSel, null);
+  cerrarHoja();
 });
 
 // ---------- Cuenta: ajustar saldo ----------

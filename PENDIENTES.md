@@ -1,14 +1,14 @@
 # Pendientes de Mi Diario
 
 ## Próximos
-- [x] Finanzas: cuentas (banco, alcancía, beca), diezmo y ahorro por apartar, fijos, topes, metas y categorías
+- [x] Finanzas: cuentas (banco, alcancía, beca), diezmo y ahorro por pagar (acumulados), cuentas por pagar con abonos, fijos, topes, metas y categorías
 
 ## Por confirmar con uso real
 - [ ] Probar Libros con mis libros reales (EPUB con estilos raros, PDF grandes)
 - [ ] Probar el calendario con mi cuenta real (calendarios compartidos, eventos que se repiten)
 - [ ] Probar un video público real de Facebook (el reproductor se probó con un simulador)
 
-- [ ] Finanzas: revisar con mis movimientos reales que el «por apartar» cuadre con lo que hago
+- [ ] Finanzas: revisar con mis movimientos reales que el diezmo y el ahorro pendientes cuadren con lo que hago
 
 ## Ideas flotantes
 - [ ] App de la Biblia para una amiga (pendiente de conversar con ella qué quiere)

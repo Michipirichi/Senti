@@ -97,3 +97,16 @@
 .colores-6 { display: flex; gap: 10px; justify-content: center; margin: 2px 0 12px; }
 .colores-6 button { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; }
 .colores-6 button.activo { border-color: var(--r-tx); }
+
+/* Por pagar */
+.s-despues { margin: 8px 0 0; font-size: .8rem; background: rgba(255, 255, 255, .12); border-radius: 10px; padding: 6px 10px; }
+.pp { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--r-s1); }
+.pp:last-child { border-bottom: 0; }
+.pp .ck { width: 26px; height: 26px; flex: none; border-radius: 8px; border: 2px solid #f3a0ad; background: transparent; color: #2f5b47; font: inherit; font-weight: 700; padding: 0; display: flex; align-items: center; justify-content: center; }
+.pp .ck.on { background: #bfdccf; border-color: #bfdccf; }
+.pp .tx { flex: 1; min-width: 0; border: 0; background: none; color: var(--r-tx); font: inherit; text-align: left; padding: 0; }
+.pp .tx b { display: block; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp .tx small { display: block; font-size: .78rem; color: var(--r-mu); }
+.pp .tx small.venc { color: #b3405e; font-weight: 600; }
+.pp .m { font-weight: 700; font-size: .92rem; white-space: nowrap; }
+.pp.hecho .tx b, .pp.hecho .m { color: var(--r-mu); text-decoration: line-through; }
