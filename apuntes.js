@@ -106,17 +106,25 @@ function normalizar(bloques) {
     return b;
   });
 }
+// Alineación del párrafo: "c" centrado, "r" derecha, "j" justificado (sin nada = izquierda)
+const ALINEACION = { c: "center", r: "right", j: "justify" };
+const estiloAl = (al) => ALINEACION[al] ? ` style="text-align:${ALINEACION[al]}"` : "";
+function alDe(el) {
+  const v = el && el.nodeType === 1 ? (el.style.textAlign || el.getAttribute("align") || "").toLowerCase() : "";
+  return v === "center" ? "c" : v === "right" || v === "end" ? "r" : v === "justify" ? "j" : "";
+}
+const conAl = (b, el) => { const al = alDe(el); if (al) b.al = al; return b; };
 function bloquesAHTML(bloques) {
   let s = "", lista = null;
   normalizar(bloques).forEach(b => {
     if (b.t === "ul" || b.t === "ol") {
       if (lista !== b.t) { if (lista) s += `</${lista}>`; s += `<${b.t}>`; lista = b.t; }
-      s += `<li>${runsHTML(b.r) || "<br>"}</li>`;
+      s += `<li${estiloAl(b.al)}>${runsHTML(b.r) || "<br>"}</li>`;
       return;
     }
     if (lista) { s += `</${lista}>`; lista = null; }
     const tag = b.t === "h" ? "h2" : b.t === "h3" ? "h3" : "div";
-    s += `<${tag}>${runsHTML(b.r) || "<br>"}</${tag}>`;
+    s += `<${tag}${estiloAl(b.al)}>${runsHTML(b.r) || "<br>"}</${tag}>`;
   });
   if (lista) s += `</${lista}>`;
   return s;
@@ -214,15 +222,15 @@ function htmlABloques(raiz) {
         [...n.children].filter(li => li.tagName === "LI").forEach(li => {
           const b = { t: tag === "OL" ? "ol" : "ul", r: [] };
           agregarRuns(li, b.r, false);
-          out.push(b);
+          out.push(conAl(b, li));
         });
       } else if (/^H[1-6]$/.test(tag)) {
         cerrar();
-        const b = { t: /^H[12]$/.test(tag) ? "h" : "h3", r: [] }; agregarRuns(n, b.r, true); out.push(b);
+        const b = { t: /^H[12]$/.test(tag) ? "h" : "h3", r: [] }; agregarRuns(n, b.r, true); out.push(conAl(b, n));
       } else {
         cerrar();
         if ([...n.childNodes].some(c => c.nodeType === 1 && BLOQUE.has(c.tagName))) contenedor(n);
-        else { const b = { t: "p", r: [] }; agregarRuns(n, b.r, false); out.push(b); }
+        else { const b = { t: "p", r: [] }; agregarRuns(n, b.r, false); out.push(conAl(b, n)); }
       }
     });
     cerrar();
@@ -233,12 +241,13 @@ function htmlABloques(raiz) {
   out.forEach(b => {
     const r = b.r.map(x => x.slice());
     while (r.length && /\n$/.test(r[r.length - 1][0])) { r[r.length - 1][0] = r[r.length - 1][0].replace(/\n+$/, ""); if (!r[r.length - 1][0]) r.pop(); }
-    let act = { t: b.t, r: [] };
+    const nuevo = () => (b.al ? { t: b.t, r: [], al: b.al } : { t: b.t, r: [] });
+    let act = nuevo();
     r.forEach(([x, fl, d]) => {
       if (d) { act.r.push([x, fl, d]); return; }   // las citas no se cortan
       const partes = x.split("\n");
       partes.forEach((p, i) => {
-        if (i > 0) { final.push(act); act = { t: b.t, r: [] }; }
+        if (i > 0) { final.push(act); act = nuevo(); }
         if (p) act.r.push([p, fl]);
       });
     });
@@ -1392,6 +1401,7 @@ function comando(cmd) {
   if (cmd === "marca") { insertarMarcaLibro(); editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 700); tomarFoto(); return; }
   if (cmd === "minuto") { insertarMinuto(); editorSucio = true; clearTimeout(tGuardar); tGuardar = setTimeout(guardarEditor, 700); tomarFoto(); return; }
   if (cmd === "formato") { abrirMenuFormato(); return; }
+  if (cmd === "alinear") { abrirMenuAlinear(); return; }
   if (cmd === "titulo") {
     // T va rotando: texto → título → subtítulo → texto
     const bloque = (document.queryCommandValue("formatBlock") || "").toLowerCase();
@@ -1420,6 +1430,7 @@ function marcarBotones() {
     try {
       if (!dentro) on = false;
       else if (c === "formato") { pintarBotonFormato(); on = false; }
+      else if (c === "alinear") { pintarBotonAlinear(b); on = false; }
       else if (c === "titulo") {
         const fb = (document.queryCommandValue("formatBlock") || "").toLowerCase();
         on = fb === "h2" || fb === "h3";
@@ -1476,7 +1487,44 @@ function abrirMenuFormato() {
   m.style.top = Math.round(barra.bottom + 6) + "px";
   m.hidden = false;
 }
-function cerrarMenuFormato() { $("menu-formato").hidden = true; }
+function cerrarMenuFormato() { $("menu-formato").hidden = true; $("menu-alinear").hidden = true; }
+// ---------- Alineación ----------
+function alActual() {
+  const s = getSelection();
+  let n = s.rangeCount ? s.anchorNode : null;
+  const ed = $("ed-texto");
+  if (n && n.nodeType === 3) n = n.parentElement;
+  while (n && n !== ed && !(n.nodeType === 1 && BLOQUE.has(n.tagName) && n.tagName !== "UL" && n.tagName !== "OL")) n = n.parentElement;
+  return n && n !== ed ? alDe(n) : "";
+}
+function pintarBotonAlinear(b) {
+  const al = alActual();
+  if (b.dataset.al === al) return;
+  b.dataset.al = al;
+  b.innerHTML = $("menu-alinear").querySelector(`[data-al="${al}"] svg`).outerHTML;
+}
+function abrirMenuAlinear() {
+  const s = getSelection();
+  rangoFormato = s.rangeCount && $("ed-texto").contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null;
+  const m = $("menu-alinear"), al = alActual();
+  m.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b.dataset.al === al));
+  $("menu-formato").hidden = true;
+  m.style.top = Math.round(document.querySelector(".barra-formato").getBoundingClientRect().bottom + 6) + "px";
+  m.hidden = false;
+}
+function aplicarAlineacion(al) {
+  recuperarSeleccion();
+  tomarFoto();
+  document.execCommand("styleWithCSS", false, true);
+  document.execCommand({ c: "justifyCenter", r: "justifyRight", j: "justifyFull" }[al] || "justifyLeft");
+  // «izquierda» es lo normal: no se guarda como estilo
+  if (!al) $("ed-texto").querySelectorAll('[style*="text-align"]').forEach(x => { if (alDe(x) === "" ) x.style.textAlign = ""; });
+  despuesDeFormato();
+}
+$("menu-alinear").querySelectorAll("button").forEach(b => {
+  b.addEventListener("mousedown", e => e.preventDefault());
+  b.addEventListener("click", () => { aplicarAlineacion(b.dataset.al); cerrarMenuFormato(); });
+});
 function recuperarSeleccion() {
   const ed = $("ed-texto");
   ed.focus();
@@ -1538,8 +1586,8 @@ $("menu-formato").querySelectorAll("button").forEach(b => {
   });
 });
 document.addEventListener("pointerdown", (e) => {
-  if ($("menu-formato").hidden) return;
-  if (!e.target.closest("#menu-formato") && !e.target.closest('[data-cmd="formato"]')) cerrarMenuFormato();
+  if ($("menu-formato").hidden && $("menu-alinear").hidden) return;
+  if (!e.target.closest("#menu-formato, #menu-alinear") && !e.target.closest('[data-cmd="formato"], [data-cmd="alinear"]')) cerrarMenuFormato();
 });
 window.addEventListener("scroll", cerrarMenuFormato, { passive: true });
 $("ed-texto").addEventListener("keydown", (e) => {

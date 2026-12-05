@@ -97,6 +97,7 @@
       <button data-cmd="formato" aria-label="Color y tamaño del texto" class="b-fucsia">A</button>
       <span class="sep"></span>
       <button data-cmd="titulo" aria-label="Título o subtítulo">T</button>
+      <button data-cmd="alinear" aria-label="Alineación del párrafo"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button>
       <button data-cmd="insertUnorderedList" aria-label="Lista con viñetas">
         <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
       </button>
@@ -128,6 +129,12 @@
         <button data-tam="n">Normal</button>
         <button data-tam="g" class="mf-g">Grande</button>
       </div>
+    </div>
+    <div id="menu-alinear" class="menu-formato menu-alinear" hidden role="menu" aria-label="Alineación del párrafo">
+      <button data-al=""><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg><span>Izquierda</span></button>
+      <button data-al="c"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg><span>Centrado</span></button>
+      <button data-al="r"><svg viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg><span>Derecha</span></button>
+      <button data-al="j"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg><span>Justificado</span></button>
     </div>
     <div id="ed-texto" class="ed-texto" contenteditable="true" spellcheck="true" data-vacio="Escribe tu apunte…"></div>
   </main>

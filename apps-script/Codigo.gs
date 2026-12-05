@@ -18,7 +18,7 @@
  *  - Lista tus libros (PDF y EPUB) de "Mi Diario/Libros" y se los pasa a la app.
  */
 
-const VERSION_API = 21;
+const VERSION_API = 22;
 const PROPS = PropertiesService.getScriptProperties();
 
 /* =====================================================================
@@ -898,6 +898,8 @@ function escribirBloques_(cuerpo, bloques, titulo, video) {
       p = parrafo(texto);
     }
     if (p.setHeading) p.setHeading(bl.t === 'h' ? H.HEADING2 : bl.t === 'h3' ? H.HEADING3 : H.NORMAL);
+    const AL = DocumentApp.HorizontalAlignment;
+    if (p.setAlignment) p.setAlignment(bl.al === 'c' ? AL.CENTER : bl.al === 'r' ? AL.RIGHT : bl.al === 'j' ? AL.JUSTIFY : AL.LEFT);
     if (!texto) return;
     const tx = p.editAsText();
     tx.setBold(false); tx.setItalic(false); tx.setForegroundColor(null);
@@ -1117,7 +1119,13 @@ function leerBloques_(cuerpo, cualquierColor) {
         if (ult && ult[1] === fl && !ult[2]) ult[0] += x; else r.push([x, fl]);
       });
     }
-    bloques.push({ t: t, r: r });
+    const b = { t: t, r: r };
+    try {
+      const AL = DocumentApp.HorizontalAlignment;
+      const al = (tipo === DocumentApp.ElementType.LIST_ITEM ? el.asListItem() : el.asParagraph()).getAlignment();
+      if (al === AL.CENTER) b.al = 'c'; else if (al === AL.RIGHT) b.al = 'r'; else if (al === AL.JUSTIFY) b.al = 'j';
+    } catch (e) {}
+    bloques.push(b);
   }
   // los datos de las citas de autor quedan en el mismo orden que escribe el celular
   bloques.forEach(b => (b.r || []).forEach(r => { if (r[1] === 'a') r[2] = datosAutor_(r[2]); }));
